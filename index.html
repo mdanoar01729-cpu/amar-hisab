@@ -458,11 +458,17 @@ let call = null;
 const state = k => $('callState').textContent = t(k);
 function showCall(name, key, incoming) { $('callName').textContent = name; state(key); $('accept').hidden = !incoming; $('mute').hidden = incoming; $('call').hidden = false; }
 async function connect(c, kind) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio:true, video:kind === 'video' });
+  let stream = new MediaStream();
+  for (const w of [{ audio:true, video:kind === 'video' }, { audio:true }, ...(kind === 'video' ? [{ video:true }] : [])]) {
+    try { stream = await navigator.mediaDevices.getUserMedia(w); break; }
+    catch (e) { if (e.name !== 'NotFoundError') throw e; }
+  }
   if (call !== c) { stream.getTracks().forEach(x => x.stop()); return false; }
   c.stream = stream; $('local').srcObject = stream; $('local').hidden = kind !== 'video';
   c.pc = new RTCPeerConnection({ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] });
   stream.getTracks().forEach(x => c.pc.addTrack(x, stream));
+  if (c.out) for (const k of kind === 'video' ? ['audio', 'video'] : ['audio'])
+    if (!stream.getTracks().some(x => x.kind === k)) c.pc.addTransceiver(k, { direction:'recvonly' });
   c.pc.ontrack = e => { $('remote').srcObject = e.streams[0]; };
   c.pc.onconnectionstatechange = () => { if (call !== c) return; if (c.pc.connectionState === 'connected') state('connected'); if (c.pc.connectionState === 'failed') { endCall(); alert(t('callFail')); } };
   return true;
@@ -559,7 +565,201 @@ send = async (...a) => {
   try { await baseSend(...a); }
   catch (e) { throw e.code === 'permission-denied' ? new Error(t('cantSend')) : e; }
 };
-  
+
+  /* ---------- Back, profile, sync ---------- */
+{
+  Object.assign(T, {
+    back:['পেছনে', 'Back'], settings:['প্রোফাইল সেটিংস', 'Profile settings'],
+    bio:['নিজের সম্পর্কে', 'Bio'], phone:['ফোন নম্বর (শুধু আপনি দেখবেন)', 'Phone number (only you see it)'],
+    password:['Google পাসওয়ার্ড বদলান', 'Change Google password'],
+    sync:['সব ডিভাইসে সিঙ্ক', 'Sync across devices'],
+    syncAsk:['এই ডিভাইসের কাজ, ছবি, ডকুমেন্ট ও কোড ক্লাউডে যাবে। অ্যাপের মালিক কারিগরিভাবে এগুলো দেখতে পারেন। চালু করবেন?', 'Tasks, photos, documents and code on this device will be stored in the cloud. The app owner can technically see them. Turn on?'],
+    syncing:['সিঙ্ক হচ্ছে...', 'Syncing...'], synced:['সিঙ্ক হয়েছে', 'Synced'], syncOff:['বন্ধ আছে', 'Off'],
+    syncBig:['টি বড় ফাইল শুধু এই ডিভাইসে আছে', 'large file(s) stay on this device only']
+  });
+
+  /* Back button */
+  const back = el('button', { className:'round', textContent:'←', hidden:true });
+  back.dataset.a = 'back';
+  const left = el('div', { className:'row' });
+  $('menuBtn').before(left); left.append(back, $('menuBtn'));
+  const page = () => (location.hash.slice(1) || 'home').split('/')[0];
+  back.onclick = () => { $('find').value = ''; go({ chat:'message', settings:'profile' }[page()] || 'home'); };
+  const route0 = route;
+  route = () => { route0(); back.hidden = page() === 'home'; };
+
+  /* Profile page and settings page */
+  $('v-profile').insertAdjacentHTML('beforeend', `
+    <div id="profView" hidden>
+      <div class="card" style="text-align:center">
+        <img id="bigFace" class="face" alt="" style="width:110px;height:110px;margin:0 auto 10px">
+        <h2 id="showName" style="margin:0"></h2><small id="showUser"></small>
+        <p id="showBio" style="white-space:pre-wrap"></p><p id="showPhone"></p>
+      </div>
+      <div class="card"><button id="openSettings" type="button" class="soft" style="width:100%">⚙️ <span data-t="settings"></span></button></div>
+      <div class="card" id="syncCard"><label class="row"><input id="syncBox" type="checkbox"><b data-t="sync"></b></label><small id="syncNote"></small></div>
+      <div class="card" id="outCard"></div>
+    </div>`);
+  document.querySelector('main').insertAdjacentHTML('beforeend', '<section id="v-settings" hidden><h2 data-t="settings"></h2></section>');
+  $('v-settings').append($('profileForm'));
+  $('outCard').append($('logout')); $('logout').style.width = '100%';
+  $('myName').closest('label').insertAdjacentHTML('afterend', `
+    <label><span data-t="bio"></span><input id="myBio" maxlength="150"></label>
+    <label><span data-t="phone"></span><input id="myPhone" type="tel" pattern="[0-9+ ]{6,20}"></label>`);
+  $('profileForm').insertAdjacentHTML('beforeend', '<div class="btns"><button id="passBtn" type="button" class="soft" data-t="password"></button></div>');
+  $('passBtn').onclick = () => window.open('https://myaccount.google.com/security', '_blank', 'noopener');
+  $('openSettings').onclick = () => go('settings');
+
+  let priv = {}, syncText = '';
+  const infoRef = () => F.doc(db, 'users', me.uid, 'private', 'info');
+  function paintProfile() {
+    $('profView').hidden = !me; if (!me) return;
+    $('bigFace').src = face(prof);
+    $('showName').textContent = prof?.name || me.displayName || '';
+    $('showUser').textContent = prof ? '@' + prof.username : t('needProfile');
+    $('showBio').textContent = prof?.bio || '';
+    $('showPhone').textContent = priv.phone ? '📞 ' + priv.phone : '';
+    $('syncCard').hidden = !prof; $('syncBox').checked = !!priv.sync;
+    $('syncNote').textContent = priv.sync ? syncText : t('syncOff');
+  }
+  const paint0 = paint;
+  paint = () => {
+    paint0(); if (!me) priv = {};
+    $('myBio').value = prof?.bio || ''; $('myPhone').value = priv.phone || '';
+    paintProfile();
+  };
+  $('profileForm').onsubmit = safe(async e => {
+    e.preventDefault();
+    const first = !prof, username = prof?.username || $('myUser').value.trim(), pic = $('myPic').files[0];
+    const phone = $('myPhone').value.trim();
+    const next = { name:$('myName').value.trim(), username, bio:$('myBio').value.trim(),
+      photo:pic ? await shrink(pic, 200, true) : prof?.photo || '' };
+    const batch = F.writeBatch(db);
+    if (first) {
+      const ref = F.doc(db, 'usernames', username);
+      if ((await F.getDoc(ref)).exists()) return alert(t('taken'));
+      batch.set(ref, { uid:me.uid });
+    }
+    batch.set(F.doc(db, 'users', me.uid), next);
+    batch.set(infoRef(), { phone }, { merge:true });
+    await batch.commit();
+    prof = next; priv = { ...priv, phone }; $('myPic').value = '';
+    if (first) listen();
+    paint(); alert(t('saved')); go('profile');
+  });
+
+  /* Sync */
+  const PART = 700000, MAX = 10000000;
+  const stateDb = openDb('amar-sync', 'state');
+  let active = null, stopItems = null, ready = false, st = {}, queue = Promise.resolve();
+  const latest = new Map();
+  const note = s => { syncText = s; paintProfile(); };
+  const enqueue = fn => { queue = queue.then(fn).catch(e => { console.error(e); note(t('error') + e.message); }); };
+  const metaOf = x => JSON.stringify(Object.keys(x).filter(k => k !== 'file').sort().map(k => [k, x[k]]));
+  const sig = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) | 0; return s.length + ':' + h; };
+  const keep = uid => stateDb('readwrite', s => s.put(st, uid));
+  const itemRef = (uid, id) => F.doc(db, 'users', uid, 'items', id);
+  const partRef = (uid, id, n) => F.doc(db, 'users', uid, 'items', id, 'parts', String(n));
+  const refresh0 = refresh;
+
+  async function pull(uid, ids) {
+    let changed = false;
+    for (const id of ids) {
+      if (active !== uid) return;
+      const d = latest.get(id); if (!d) continue;
+      if (d.deleted) {
+        if (id in st) { await store('readwrite', s => s.delete(id)); delete st[id]; await keep(uid); changed = true; }
+        continue;
+      }
+      const s = sig(d.meta); if (st[id] === s) continue;
+      const old = await store('readonly', x => x.get(id));
+      if (!old || sig(metaOf(old)) !== s) {
+        const item = Object.fromEntries(JSON.parse(d.meta));
+        if (d.parts) {
+          if (old?.file) item.file = old.file;
+          else {
+            const bits = [];
+            for (let n = 0; n < d.parts; n++) {
+              const p = await F.getDoc(partRef(uid, id, n)); if (!p.exists()) break;
+              bits.push(p.data().b.toUint8Array());
+            }
+            if (bits.length !== d.parts) continue;
+            item.file = new Blob(bits, { type:d.type });
+          }
+        }
+        if (active !== uid) return;
+        await save(item); changed = true;
+      }
+      st[id] = s; await keep(uid);
+    }
+    if (changed) await refresh0();
+  }
+
+  async function push(uid) {
+    if (active !== uid) return;
+    note(t('syncing'));
+    const local = await store('readonly', s => s.getAll()), here = new Set(local.map(x => x.id)), foreign = new Set();
+    for (const k of await stateDb('readonly', s => s.getAllKeys()))
+      if (k !== uid) Object.keys(await stateDb('readonly', s => s.get(k))).forEach(id => foreign.add(id));
+    let big = 0;
+    for (const x of local) {
+      if (active !== uid) return;
+      const meta = metaOf(x), s = sig(meta);
+      if (st[x.id] === s || (foreign.has(x.id) && !(x.id in st))) continue;
+      if (x.file?.size > MAX || meta.length > 300000) { big++; continue; }
+      const data = { meta, deleted:false, at:F.serverTimestamp() };
+      if (!(x.id in st)) {
+        data.parts = 0; data.type = x.file?.type || '';
+        if (x.file) {
+          const buf = new Uint8Array(await x.file.arrayBuffer());
+          data.parts = Math.max(1, Math.ceil(buf.length / PART));
+          for (let n = 0; n < data.parts; n++)
+            await F.setDoc(partRef(uid, x.id, n), { b:F.Bytes.fromUint8Array(buf.slice(n * PART, (n + 1) * PART)) });
+        }
+      }
+      await F.setDoc(itemRef(uid, x.id), data, { merge:true });
+      st[x.id] = s; await keep(uid);
+    }
+    for (const id of Object.keys(st)) {
+      if (active !== uid) return;
+      if (here.has(id)) continue;
+      const parts = latest.get(id)?.parts || 0;
+      await F.setDoc(itemRef(uid, id), { meta:'', type:'', parts:0, deleted:true, at:F.serverTimestamp() });
+      for (let n = 0; n < parts; n++) await F.deleteDoc(partRef(uid, id, n));
+      delete st[id]; await keep(uid);
+    }
+    note(t('synced') + (big ? ` | ${big} ${t('syncBig')}` : ''));
+  }
+
+  function stopSync() { stopItems?.(); stopItems = null; active = null; ready = false; latest.clear(); }
+  function startSync() {
+    const uid = me.uid; if (active === uid) return;
+    stopSync(); active = uid; note(t('syncing'));
+    enqueue(async () => { st = await stateDb('readonly', s => s.get(uid)) || {}; });
+    stopItems = F.onSnapshot(F.collection(db, 'users', uid, 'items'), { includeMetadataChanges:true }, s => {
+      const ids = s.docChanges().filter(c => c.type !== 'removed').map(c => { latest.set(c.doc.id, c.doc.data()); return c.doc.id; });
+      if (ids.length) enqueue(() => pull(uid, ids));
+      if (!ready && !s.metadata.fromCache) { ready = true; enqueue(() => push(uid)); }
+    }, e => note(t('error') + e.message));
+  }
+  refresh = async () => { await refresh0(); if (ready && active) { const uid = active; enqueue(() => push(uid)); } };
+
+  $('syncBox').onchange = safe(async () => {
+    const on = $('syncBox').checked;
+    if (on && !confirm(t('syncAsk'))) { $('syncBox').checked = false; return; }
+    await F.setDoc(infoRef(), { sync:on }, { merge:true });
+  });
+  const listen0 = listen;
+  listen = () => {
+    listen0(); stops.push(stopSync);
+    stops.push(F.onSnapshot(infoRef(), s => {
+      priv = s.data() || {};
+      if (document.activeElement !== $('myPhone')) $('myPhone').value = priv.phone || '';
+      if (priv.sync) startSync(); else stopSync();
+      paintProfile();
+    }, fail));
+  };
+}
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
 const menu = open => { $('menu').hidden = $('shade').hidden = !open; };
