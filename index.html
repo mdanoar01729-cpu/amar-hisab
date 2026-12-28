@@ -2842,6 +2842,145 @@ if ($('alForm')) {
   };
   paint = () => { paintN(); if (!me) { info = {}; $('phoneFind').checked = false; } safe(drawBook)(); };
 }
+
+  /* ---------- Login and register page ---------- */
+{
+  Object.assign(T, {
+    lgHello:['Daily Life-এ স্বাগতম', 'Welcome to Daily Life'], lgId:['Gmail অথবা ফোন নম্বর', 'Gmail or phone number'], lgNext:['পরবর্তী', 'Next'], lgIn:['লগইন', 'Log in'], lgPass:['পাসওয়ার্ড', 'Password'],
+    lgPass8:['পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)', 'Password (at least 8 characters)'], lgOr:['অথবা', 'or'], lgNew:['নতুন? রেজিস্টার করুন', 'New here? Register'], lgOld:['অ্যাকাউন্ট আছে? লগইন করুন', 'Have an account? Log in'], lgReg:['রেজিস্টার', 'Register'],
+    lgForgot:['পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?'], lgSkip:['লগইন ছাড়া ব্যবহার করুন', 'Use without logging in'], lgBio:['নিজের সম্পর্কে (না দিলেও চলবে)', 'Bio (optional)'], lgShow:['পাসওয়ার্ড দেখান', 'Show password'],
+    lgBadId:['সঠিক Gmail বা ফোন নম্বর দিন।', 'Enter a valid Gmail address or phone number.'], lgWrong:['মেলেনি। আগে Google দিয়ে ঢুকে থাকলে Google বাটন চাপুন, নতুন হলে রেজিস্টার করুন।', 'No match. If you joined with Google, use the Google button. If you are new, register.'],
+    lgUsed:['এই Gmail বা নম্বরে আগেই অ্যাকাউন্ট আছে।', 'An account already exists for this Gmail or number.'], lgWeak:['আরও শক্ত পাসওয়ার্ড দিন।', 'Choose a stronger password.'], lgMany:['অনেকবার চেষ্টা হয়েছে। পরে আবার চেষ্টা করুন।', 'Too many attempts. Try again later.'], lgNet:['ইন্টারনেট সংযোগ দেখুন।', 'Check your internet connection.'], lgSetup:['Firebase-এ Email/Password চালু নেই।', 'Email/Password is not enabled in Firebase.'],
+    lgMail:['অ্যাকাউন্ট থাকলে পাসওয়ার্ড বদলানোর লিংক Gmail-এ যাবে। Spam-ও দেখুন।', 'If the account exists, a reset link will arrive by email. Check spam too.'], lgNoSms:['ফোন নম্বরে কোড পাঠানো যায় না। Google যুক্ত করে থাকলে Google দিয়ে লগইন করুন।', 'Codes cannot be sent to phone numbers. If you linked Google, log in with Google.'],
+    lgSet:['অ্যাপের পাসওয়ার্ড দিন (ঐচ্ছিক)', 'Set app password (optional)'], lgLink:['Google যুক্ত করুন', 'Link Google'], lgNow:['বর্তমান পাসওয়ার্ড দিন', 'Enter your password']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #login{position:fixed;inset:0;z-index:17;overflow:auto;background:#062e2b;padding:28px 18px;display:grid;place-items:center}
+    #loginIn{width:100%;max-width:400px;padding:24px;border-radius:22px;background:#fff}html.dark #loginIn{background:#182321}
+    #loginIn h2{text-align:center;margin:0 0 18px}#loginIn button{width:100%;padding:13px;margin-bottom:9px}
+    #loginIn input:not([type=checkbox]){padding:13px;border-radius:12px}
+    #loginIn .plain{background:none;color:#0f766e;padding:8px}html.dark #loginIn .plain{color:#8fe0d1}
+    #lgMsg{min-height:1.4em;margin:4px 0 8px;color:#a93226}html.dark #lgMsg{color:#ff9d90}
+    #pwBox{width:min(92vw,340px);padding:18px}</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="login" hidden><div id="loginIn"><h2 data-t="lgHello"></h2>
+    <form id="lgForm"><input id="lgId" data-p="lgId" autocomplete="username" autocapitalize="none" required>
+      <div id="lgReg" hidden><input id="lgName" data-p="yourName" maxlength="50" autocomplete="name"><input id="lgUser" data-p="username" maxlength="20" autocapitalize="none" autocomplete="off"><small data-t="userHelp"></small><input id="lgBio" data-p="lgBio" maxlength="150"></div>
+      <div id="lgPassBox" hidden><input id="lgPass" type="password" data-p="lgPass" maxlength="100"><label class="row" style="margin-bottom:10px"><input id="lgShow" type="checkbox"><small data-t="lgShow"></small></label></div>
+      <p id="lgMsg" role="alert"></p><button id="lgGo"></button></form>
+    <button id="lgForgot" type="button" class="plain" data-t="lgForgot" hidden></button><p style="text-align:center;margin:4px 0 10px"><small data-t="lgOr"></small></p>
+    <button id="lgGoogle" type="button" class="soft" data-t="login"></button><button id="lgSwap" type="button" class="soft"></button><button id="lgSkip" type="button" class="plain" data-t="lgSkip"></button><button id="lgLang" type="button" class="plain"></button></div></div>
+    <dialog id="pwBox"><form id="pwForm"><p id="pwTitle"></p><input id="pwIn" type="password" maxlength="100" required><div class="btns"><button data-t="ok"></button><button id="pwNo" type="button" class="del" data-t="cancel"></button></div></form></dialog>`);
+
+  let known = false, skip = false, reg = false, step = 1, busy = false, settled = null;
+  function toEmail(s) {
+    s = s.trim().toLowerCase(); if (s.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? { email:s } : null;
+    let n = s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[^\d]/g, '').replace(/^00/, '');
+    if (/^01\d{9}$/.test(n)) n = '88' + n; else if (/^1\d{9}$/.test(n)) n = '880' + n;
+    return /^[1-9]\d{7,14}$/.test(n) ? { email:`${n}@phone.${FIREBASE.projectId}.firebaseapp.com`, phone:'+' + n } : null;
+  }
+  const explain = e => ({
+    'auth/invalid-credential':'lgWrong', 'auth/wrong-password':'lgWrong', 'auth/user-not-found':'lgWrong', 'auth/user-mismatch':'lgWrong', 'auth/email-already-in-use':'lgUsed', 'auth/credential-already-in-use':'lgUsed',
+    'auth/weak-password':'lgWeak', 'auth/password-does-not-meet-requirements':'lgWeak', 'auth/too-many-requests':'lgMany', 'auth/network-request-failed':'lgNet', 'auth/operation-not-allowed':'lgSetup'
+  })[e.code];
+  const problem = e => { console.error(e); if (/popup-closed|cancelled-popup/.test(e.code || '')) return ''; const k = explain(e); return k ? t(k) : t('error') + (e.message || e); };
+  function draw() {
+    $('login').hidden = !known || !!auth?.currentUser || skip;
+    const pass = reg || step === 2;
+    $('lgReg').hidden = !reg; $('lgPassBox').hidden = !pass; $('lgForgot').hidden = reg || step !== 2;
+    $('lgPass').required = pass; $('lgName').required = $('lgUser').required = reg;
+    $('lgPass').autocomplete = reg ? 'new-password' : 'current-password'; $('lgPass').placeholder = t(reg ? 'lgPass8' : 'lgPass');
+    $('lgGo').textContent = t(reg ? 'lgReg' : step === 2 ? 'lgIn' : 'lgNext'); $('lgSwap').textContent = t(reg ? 'lgOld' : 'lgNew'); $('lgLang').textContent = lang === 'bn' ? 'English' : 'বাংলা';
+    $('lgGo').disabled = $('lgGoogle').disabled = busy;
+  }
+  const msg = s => { $('lgMsg').textContent = s; };
+  $('lgShow').onchange = () => { $('lgPass').type = $('lgShow').checked ? 'text' : 'password'; };
+  $('lgId').oninput = () => { if (!reg && step === 2) { step = 1; $('lgPass').value = ''; draw(); } };
+  $('lgSwap').onclick = () => { reg = !reg; step = 1; msg(''); $('lgPass').value = ''; draw(); };
+  $('lgSkip').onclick = () => { skip = true; draw(); };
+  $('lgLang').onclick = () => { lang = lang === 'bn' ? 'en' : 'bn'; pref.set('lang', lang); applyLang(); };
+  $('lgGoogle').onclick = () => { msg(''); F.signInWithPopup(auth, new F.GoogleAuthProvider()).catch(e => msg(problem(e))); };
+  $('lgForgot').onclick = async () => {
+    const x = toEmail($('lgId').value); if (!x) return msg(t('lgBadId')); if (x.phone) return msg(t('lgNoSms'));
+    try { await F.sendPasswordResetEmail(auth, x.email); msg(t('lgMail')); } catch (e) { msg(e.code === 'auth/user-not-found' ? t('lgMail') : problem(e)); }
+  };
+  const until = async test => { for (let i = 0; i < 100 && !test(); i++) await new Promise(r => setTimeout(r, 100)); if (!test()) throw new Error(t('lgNet')); };
+  $('lgForm').onsubmit = async e => {
+    e.preventDefault(); if (busy) return; msg('');
+    const x = toEmail($('lgId').value), pass = $('lgPass').value; if (!x) return msg(t('lgBadId'));
+    if (!reg && step === 1) { step = 2; draw(); $('lgPass').focus(); return; }
+    const username = $('lgUser').value.trim().toLowerCase(), name = $('lgName').value.trim(), bio = $('lgBio').value.trim();
+    if (reg && (!name || !/^[a-z0-9_]{3,20}$/.test(username))) return msg(t('userHelp'));
+    if (reg && pass.length < 8) return msg(t('lgPass8'));
+    busy = true; draw();
+    try {
+      if (!reg) await F.signInWithEmailAndPassword(auth, x.email, pass);
+      else {
+        const { user } = await F.createUserWithEmailAndPassword(auth, x.email, pass);
+        if (!x.phone) F.sendEmailVerification(user).catch(console.error);
+        await until(() => settled === user.uid);
+        if (!prof) {
+          $('myName').value = name; $('myUser').value = username; $('myBio').value = bio; $('myPhone').value = x.phone || '';
+          await $('profileForm').onsubmit({ preventDefault() {} });
+        }
+        if (prof) go('home');
+        else { go('settings'); $('myName').value = name; $('myBio').value = bio; $('myPhone').value = x.phone || ''; }
+      }
+      $('lgForm').reset(); $('lgPass').type = 'password'; reg = false; step = 1;
+    } catch (err) { msg(problem(err)); }
+    busy = false; draw();
+  };
+
+  /* Password box, optional password, link Google */
+  function askPassword(title) {
+    return new Promise(done => {
+      let value = null; $('pwTitle').textContent = title; $('pwIn').value = '';
+      $('pwBox').onclose = () => { $('pwIn').value = ''; done(value); }; $('pwNo').onclick = () => $('pwBox').close();
+      $('pwForm').onsubmit = e => { e.preventDefault(); value = $('pwIn').value; $('pwBox').close(); }; $('pwBox').showModal();
+    });
+  }
+  const has = id => !!auth?.currentUser?.providerData.some(p => p.providerId === id);
+  async function confirmMe() {
+    if (has('google.com')) { await F.reauthenticateWithPopup(auth.currentUser, new F.GoogleAuthProvider()); return true; }
+    const p = await askPassword(t('lgNow')); if (!p) return false;
+    await F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, p)); return true;
+  }
+  const guard = fn => async () => { try { await fn(); } catch (e) { const s = problem(e); if (s) alert(s); } };
+  $('profileForm').insertAdjacentHTML('beforeend', '<div class="btns"><button id="lgSetPass" type="button" class="soft" data-t="lgSet"></button><button id="lgLinkG" type="button" class="soft" data-t="lgLink"></button></div>');
+  $('lgSetPass').onclick = guard(async () => {
+    if (!await confirmMe()) return; const p = await askPassword(t('lgPass8')); if (p === null) return; if (p.length < 8) return alert(t('lgPass8'));
+    const u = auth.currentUser;
+    if (has('password')) await F.updatePassword(u, p); else await F.linkWithCredential(u, F.EmailAuthProvider.credential(u.email, p));
+    alert(t('saved'));
+  });
+  $('lgLinkG').onclick = guard(async () => { await F.linkWithPopup(auth.currentUser, new F.GoogleAuthProvider()); alert(t('saved')); paint(); });
+  const forgot0 = $('lockForgot').onclick;
+  $('lockForgot').onclick = guard(async () => {
+    if (!auth?.currentUser || has('google.com')) return forgot0();
+    if (!await confirmMe()) return; pref.set('pin', ''); $('lock').hidden = true; document.querySelectorAll('header, main, #menu').forEach(x => x.inert = false); paint();
+  });
+
+  /* Google name and photo for a new profile */
+  const submitL = $('profileForm').onsubmit;
+  $('profileForm').onsubmit = async e => {
+    const first = !prof; await submitL(e);
+    if (first && prof && !prof.photo && me?.photoURL) try {
+      const photo = await shrink(await (await fetch(me.photoURL)).blob(), 200, true);
+      await F.updateDoc(F.doc(db, 'users', me.uid), { photo }); prof = { ...prof, photo }; paint();
+    } catch (err) { console.error(err); }
+  };
+  const paintL = paint, applyL = applyLang, initL = initFirebase;
+  paint = () => {
+    paintL(); settled = me?.uid || null;
+    if (me) {
+      $('lgLinkG').hidden = has('google.com'); $('passBtn') && ($('passBtn').hidden = !has('google.com'));
+      if (!prof && !$('myUser').value) $('myUser').value = ((me.displayName || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'user') + Math.floor(1000 + Math.random() * 9000);
+      if (!prof && !busy && location.hash === '#profile' && $('v-settings')) go('settings');
+    }
+    draw();
+  };
+  applyLang = () => { applyL(); draw(); };
+  initFirebase = async () => { await initL(); if (auth) F.onAuthStateChanged(auth, u => { known = true; if (!u) { settled = null; reg = false; step = 1; } draw(); }); };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
