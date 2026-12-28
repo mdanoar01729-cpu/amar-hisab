@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Amar Hisab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:#f1f5f4;color:#1c2b29}
+header{background:#0f766e;color:#fff;padding:16px;font-size:20px;font-weight:700}
+main{max-width:700px;margin:auto;padding:16px 16px 90px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d5dedc}
+nav button{flex:1;padding:16px 2px;border:0;border-radius:0;background:none;color:#52635f;font-size:13px}
+nav button.on{color:#0f766e;font-weight:700;box-shadow:inset 0 3px #0f766e}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c3cfcc}
+input,select{width:100%;margin-bottom:8px;background:#fff;color:inherit}
+button{background:#0f766e;color:#fff;border:0;cursor:pointer}
+button.del{background:#fee2e2;color:#991b1b}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.row input[type=checkbox]{width:22px;height:22px;margin:0}
+.done{text-decoration:line-through;opacity:.55}
+small{color:#5d6e6a}
+#photoList{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+#photoList img{width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:pointer}
+dialog{border:0;border-radius:12px;padding:12px;max-width:95vw}
+dialog img{display:block;max-width:100%;max-height:75vh;margin-bottom:10px}
+textarea{width:100%;min-height:220px;padding:11px;margin-bottom:8px;border:1px solid #c3cfcc;border-radius:8px;font:14px/1.5 monospace;white-space:pre;overflow:auto}
+.codeview{background:#10201d;color:#e3f1ee;padding:12px;border-radius:8px;overflow:auto;max-height:400px;font:13px/1.5 monospace}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.arabic{font:30px/2.1 "Amiri Quran","Scheherazade New","Noto Naskh Arabic",serif;margin:0 0 10px}
+.bangla{line-height:1.7;margin:0}
+#showBn{width:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>Amar Hisab</header>
+<main>
+  <section id="task">
+    <div class="card" id="total"></div>
+    <form class="card" id="taskForm">
+      <input id="title" placeholder="Ki kaj?" aria-label="Kaj" required>
+      <input id="date" type="date" aria-label="Tarikh" required>
+      <select id="kind" aria-label="Dhoron">
+        <option value="none">Shudhu kaj</option>
+        <option value="out">Khoroch</option>
+        <option value="in">Ay</option>
+      </select>
+      <input id="amount" type="number" min="0" step="0.01" placeholder="Koto taka?" aria-label="Taka" hidden>
+      <button>Jog korun</button>
+    </form>
+    <div id="taskList"></div>
+  </section>
+
+  <section id="photo" hidden>
+    <div class="card"><label>Chobi jog korun
+      <input id="photoInput" type="file" accept="image/*" multiple></label></div>
+    <div id="photoList"></div>
+  </section>
+
+  <section id="doc" hidden>
+    <div class="card"><label>Document jog korun
+      <input id="docInput" type="file" multiple></label>
+      <input id="search" type="search" placeholder="Document khujun" aria-label="Document khujun"></div>
+    <div id="docList"></div>
+  </section>
+
+  <section id="code" hidden>
+    <form class="card" id="codeForm">
+      <input id="project" list="projects" placeholder="Project-er nam" aria-label="Project" required>
+      <datalist id="projects"></datalist>
+      <input id="codeName" placeholder="File-er nam, jemon app.js" aria-label="File-er nam" required>
+      <textarea id="codeText" placeholder="Code ekhane paste korun" aria-label="Code" spellcheck="false" required></textarea>
+      <div class="btns"><button id="codeSave">Save korun</button>
+      <button type="button" id="codeCancel" class="del" hidden>Batil</button></div>
+    </form>
+    <div class="card"><label>Ba file/ZIP jog korun (age project-er nam likhun)
+      <input id="codeFiles" type="file" multiple></label>
+      <input id="codeSearch" type="search" placeholder="Project, file ba code khujun" aria-label="Code khujun"></div>
+    <div id="codeList"></div>
+  </section>
+
+  <section id="quran" hidden>
+    <div class="card">
+      <select id="surah" aria-label="Surah"></select>
+      <label><input id="showBn" type="checkbox" checked> Bangla onubad dekhan</label>
+      <div class="btns"><button id="quranAll">Puro Quran save korun</button></div>
+      <p><small id="quranMsg"></small></p>
+    </div>
+    <div id="ayahs"></div>
+  </section>
+
+  <section id="backup" hidden>
+    <div class="card"><p>Sob data ek file-e namiye rakhun.</p>
+      <button id="exportBtn">Backup namun</button></div>
+    <div class="card"><label>Backup ferot anun
+      <input id="importInput" type="file" accept=".json"></label></div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="task" class="on">Kaj</button>
+  <button data-tab="photo">Chobi</button>
+  <button data-tab="doc">Document</button>
+  <button data-tab="code">Code</button>
+  <button data-tab="quran">Quran</button>
+  <button data-tab="backup">Backup</button>
+</nav>
+<dialog id="viewer"><img id="bigImg" alt=""><button id="closeBtn">Bondho</button></dialog>
+
+<script>
+/* ---------- Database ---------- */
+const $ = id => document.getElementById(id);
+let urls = [];
+
+function openDb(name, storeName, options) {
+  return new Promise((ok, fail) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(storeName, options);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  });
+}
+async function run(dbPromise, storeName, mode, action) {
+  const db = await dbPromise;
+  return new Promise((ok, fail) => {
+    const tx = db.transaction(storeName, mode);
+    const req = action(tx.objectStore(storeName));
+    tx.oncomplete = () => ok(req.result);
+    tx.onerror = tx.onabort = () => fail(tx.error);
+  });
+}
+const mainDb = openDb('amar-hisab', 'items', { keyPath: 'id' });
+const quranDb = openDb('amar-quran', 'pages');
+const store = (mode, action) => run(mainDb, 'items', mode, action);
+const cache = (mode, action) => run(quranDb, 'pages', mode, action);
+
+const getAll = () => store('readonly', s => s.getAll());
+const save = item => store('readwrite', s => s.put(item));
+const newId = () => Date.now() + '-' + Math.random().toString(36).slice(2);
+const showError = e => alert('Somossa hoyeche: ' + (e?.message || e));
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+function delBtn(item) {
+  return el('button', { type: 'button', className: 'del', textContent: 'Muchun', onclick: async () => {
+    if (!confirm('Eta muche felben?')) return;
+    try { await store('readwrite', s => s.delete(item.id)); await render(); }
+    catch (e) { showError(e); }
+  }});
+}
+function fileUrl(file) {
+  const u = URL.createObjectURL(file);
+  urls.push(u);
+  return u;
+}
+function download(blob, name) {
+  const u = URL.createObjectURL(blob);
+  el('a', { href: u, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+/* ---------- Sob list dekhano ---------- */
+async function render() {
+  const all = (await getAll()).sort((a, b) => b.created - a.created);
+  urls.forEach(u => URL.revokeObjectURL(u));
+  urls = [];
+  renderTasks(all);
+  renderPhotos(all);
+  renderDocs(all);
+  renderCode(all);
+}
+
+function renderTasks(all) {
+  const tasks = all.filter(x => x.type === 'task')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const sum = k => tasks.filter(t => t.kind === k).reduce((n, t) => n + t.amount, 0);
+  const income = sum('in'), cost = sum('out');
+  $('total').textContent =
+    `Ay: ৳${income.toFixed(2)} | Khoroch: ৳${cost.toFixed(2)} | Baki: ৳${(income - cost).toFixed(2)}`;
+
+  $('taskList').replaceChildren(...tasks.map(t => {
+    const money = t.kind === 'none' ? '' :
+      ` | ${t.kind === 'in' ? 'Ay' : 'Khoroch'} ৳${t.amount.toFixed(2)}`;
+    const check = el('input', { type: 'checkbox', checked: t.done, onchange: async () => {
+      try { await save({ ...t, done: check.checked }); await render(); }
+      catch (e) { showError(e); }
+    }});
+    check.setAttribute('aria-label', 'Kaj shesh');
+    return el('div', { className: 'card row' }, check,
+      el('div', { className: 'grow' },
+        el('div', { textContent: t.title, className: t.done ? 'done' : '' }),
+        el('small', { textContent: t.date + money })),
+      delBtn(t));
+  }));
+}
+
+function renderPhotos(all) {
+  $('photoList').replaceChildren(...all.filter(x => x.type === 'photo').map(p => {
+    const src = fileUrl(p.file);
+    return el('div', { className: 'card' },
+      el('img', { src, alt: p.name, onclick: () => {
+        $('bigImg').src = src;
+        $('viewer').showModal();
+      }}), delBtn(p));
+  }));
+}
+
+function renderDocs(all) {
+  const q = $('search').value.toLowerCase();
+  $('docList').replaceChildren(...all
+    .filter(x => x.type === 'doc' && x.name.toLowerCase().includes(q))
+    .map(d => el('div', { className: 'card row' },
+      el('div', { className: 'grow' },
+        el('a', { href: fileUrl(d.file), download: d.name, textContent: d.name }),
+        el('br'),
+        el('small', { textContent: Math.ceil(d.file.size / 1024) + ' KB' })),
+      delBtn(d))));
+}
+
+/* ---------- Tab ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  if (b.dataset.tab === 'quran') startQuran();
+});
+
+/* ---------- Kaj ---------- */
+const today = () => new Date().toLocaleDateString('en-CA');
+$('date').value = today();
+$('kind').onchange = () => {
+  const money = $('kind').value !== 'none';
+  $('amount').hidden = !money;
+  $('amount').required = money;
+  if (!money) $('amount').value = '';
+};
+$('taskForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await save({ id: newId(), type: 'task', created: Date.now(), done: false,
+      title: $('title').value.trim(), date: $('date').value,
+      kind: $('kind').value, amount: Number($('amount').value) || 0 });
+    $('taskForm').reset();
+    $('date').value = today();
+    $('kind').onchange();
+    await render();
+  } catch (err) { showError(err); }
+};
+
+/* ---------- Chobi ar Document ---------- */
+function addFiles(input, type) {
+  input.onchange = async () => {
+    try {
+      for (const file of input.files)
+        await save({ id: newId(), type, name: file.name, file, created: Date.now() });
+    } catch (e) { showError(e); }
+    input.value = '';
+    await render().catch(showError);
+  };
+}
+addFiles($('photoInput'), 'photo');
+addFiles($('docInput'), 'doc');
+$('search').oninput = () => render().catch(showError);
+$('closeBtn').onclick = () => $('viewer').close();
+
+/* ---------- Project code ---------- */
+let editing = null;
+const isText = f => f.size < 1000000 &&
+  /\.(txt|md|js|jsx|ts|tsx|html?|css|scss|json|py|java|kt|dart|php|c|cpp|h|cs|go|rs|rb|sql|xml|ya?ml|sh|vue|svelte)$/i.test(f.name);
+
+function resetCodeForm(keepProject) {
+  const p = $('project').value;
+  editing = null;
+  $('codeForm').reset();
+  if (keepProject) $('project').value = p;
+  $('codeCancel').hidden = true;
+  $('codeSave').textContent = 'Save korun';
+}
+$('codeCancel').onclick = () => resetCodeForm(false);
+
+$('codeForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await save({ id: editing?.id || newId(), type: 'code',
+      created: editing?.created || Date.now(),
+      project: $('project').value.trim(), name: $('codeName').value.trim(),
+      text: $('codeText').value });
+    resetCodeForm(true);
+    await render();
+  } catch (err) { showError(err); }
+};
+
+$('codeFiles').onchange = async e => {
+  const project = $('project').value.trim();
+  if (!project) {
+    alert('Age upore project-er nam likhun.');
+    e.target.value = '';
+    return;
+  }
+  try {
+    for (const f of e.target.files) {
+      const item = { id: newId(), type: 'code', created: Date.now(), project, name: f.name };
+      if (isText(f)) item.text = await f.text(); else item.file = f;
+      await save(item);
+    }
+    await render();
+  } catch (err) { showError(err); }
+  e.target.value = '';
+};
+
+function codeCard(c) {
+  const btns = el('div', { className: 'btns' });
+  const card = el('details', { className: 'card' }, el('summary', { textContent: c.name }));
+  if (c.text !== undefined) {
+    card.append(el('pre', { className: 'codeview', textContent: c.text }));
+    const copy = el('button', { textContent: 'Copy', onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(c.text);
+        copy.textContent = 'Copy hoyeche';
+        setTimeout(() => copy.textContent = 'Copy', 1500);
+      } catch (e) { showError(e); }
+    }});
+    btns.append(copy, el('button', { textContent: 'Edit', onclick: () => {
+      editing = c;
+      $('project').value = c.project;
+      $('codeName').value = c.name;
+      $('codeText').value = c.text;
+      $('codeCancel').hidden = false;
+      $('codeSave').textContent = 'Update korun';
+      $('codeForm').scrollIntoView();
+    }}));
+  }
+  btns.append(el('button', { textContent: 'Download', onclick: () =>
+    download(c.file || new Blob([c.text], { type: 'text/plain' }), c.name) }), delBtn(c));
+  card.append(btns);
+  return card;
+}
+
+function renderCode(all) {
+  const list = all.filter(x => x.type === 'code')
+    .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name));
+  if (editing && !list.some(c => c.id === editing.id)) resetCodeForm(false);
+  $('projects').replaceChildren(
+    ...[...new Set(list.map(c => c.project))].map(p => el('option', { value: p })));
+  const q = $('codeSearch').value.toLowerCase();
+  const out = [];
+  let last = null;
+  for (const c of list) {
+    if (!`${c.project}\n${c.name}\n${c.text || ''}`.toLowerCase().includes(q)) continue;
+    if (c.project !== last) {
+      last = c.project;
+      out.push(el('h3', { textContent: last }));
+    }
+    out.push(codeCard(c));
+  }
+  $('codeList').replaceChildren(...out);
+}
+$('codeSearch').oninput = () => render().catch(showError);
+
+/* ---------- Quran ---------- */
+const API = 'https://api.alquran.cloud/v1/';
+async function load(path) {
+  const saved = await cache('readonly', s => s.get(path));
+  if (saved) return saved;
+  const res = await fetch(API + path);
+  if (!res.ok) throw new Error('Quran server: ' + res.status);
+  const { data } = await res.json();
+  await cache('readwrite', s => s.put(data, path));
+  return data;
+}
+const surahPath = n => `surah/${n}/editions/quran-uthmani,bn.bengali`;
+
+let quranStarted = false, quranRequest = 0;
+async function startQuran() {
+  if (quranStarted) return;
+  quranStarted = true;
+  $('quranMsg').textContent = 'Load hocche...';
+  try {
+    const list = await load('surah');
+    $('surah').replaceChildren(...list.map(s => el('option', {
+      value: s.number, textContent: `${s.number}. ${s.englishName} (${s.name})` })));
+    let last = null;
+    try { last = localStorage.getItem('lastSurah'); } catch {}
+    $('surah').value = last || '1';
+    await showSurah();
+  } catch (e) {
+    quranStarted = false;
+    $('quranMsg').textContent = 'Load hoyni. Internet dekhe abar Quran tab-e chapun.';
+  }
+}
+
+async function showSurah() {
+  const n = $('surah').value, mine = ++quranRequest;
+  $('quranMsg').textContent = 'Load hocche...';
+  $('ayahs').replaceChildren();
+  try {
+    const [ar, bn] = await load(surahPath(n));
+    if (mine !== quranRequest) return;
+    $('ayahs').replaceChildren(...ar.ayahs.map((a, i) => el('div', { className: 'card' },
+      el('small', { textContent: `${n}:${a.numberInSurah}` }),
+      el('p', { className: 'arabic', lang: 'ar', dir: 'rtl', textContent: a.text }),
+      el('p', { className: 'bangla', lang: 'bn', textContent: bn.ayahs[i].text,
+        hidden: !$('showBn').checked }))));
+    $('quranMsg').textContent = `Onubad: ${bn.edition.name} | Source: alquran.cloud`;
+    try { localStorage.setItem('lastSurah', n); } catch {}
+  } catch (e) {
+    if (mine === quranRequest)
+      $('quranMsg').textContent = 'Ei surah load hoyni. Internet dekhe abar cheshta korun.';
+  }
+}
+$('surah').onchange = showSurah;
+$('showBn').onchange = () => document.querySelectorAll('.bangla')
+  .forEach(p => p.hidden = !$('showBn').checked);
+
+$('quranAll').onclick = async () => {
+  $('quranAll').disabled = true;
+  try {
+    for (let n = 1; n <= 114; n++) {
+      $('quranMsg').textContent = `Save hocche: ${n}/114`;
+      await load(surahPath(n));
+      await new Promise(r => setTimeout(r, 300));
+    }
+    $('quranMsg').textContent = '114 ta surah save hoyeche.';
+  } catch (e) {
+    $('quranMsg').textContent = 'Majhpothe theme geche. Abar button-e chaple baki-ta theke shuru hobe.';
+  }
+  $('quranAll').disabled = false;
+};
+
+/* ---------- Backup ---------- */
+const toDataUrl = file => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = () => fail(r.error);
+  r.readAsDataURL(file);
+});
+$('exportBtn').onclick = async () => {
+  try {
+    const out = [];
+    for (const x of await getAll())
+      out.push(x.file ? { ...x, file: await toDataUrl(x.file) } : x);
+    download(new Blob([JSON.stringify(out)], { type: 'application/json' }),
+      `amar-hisab-${today()}.json`);
+  } catch (e) { showError(e); }
+};
+$('importInput').onchange = async e => {
+  try {
+    const file = e.target.files[0];
+    if (!file) return;
+    for (const x of JSON.parse(await file.text())) {
+      if (x.file) x.file = await (await fetch(x.file)).blob();
+      await save(x);
+    }
+    await render();
+    alert('Backup ferot esheche.');
+  } catch (err) { showError(err); }
+  e.target.value = '';
+};
+
+/* ---------- Shuru ---------- */
+navigator.storage?.persist?.().catch(() => {});
+render().catch(showError);
+</script>
+</body>
+</html>
