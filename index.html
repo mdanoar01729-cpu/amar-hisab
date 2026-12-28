@@ -2216,6 +2216,94 @@ if ($('contactList')) {
   /* Keep the keyboard open after pressing Send */
   document.querySelectorAll('#sendForm button:not([type="button"]), #aiSend').forEach(b => b.addEventListener('pointerdown', e => e.preventDefault()));
 }
+
+/* ---------- Alarm page style ---------- */
+if ($('alForm')) {
+  Object.assign(T, {
+    alNew:['নতুন অ্যালার্ম', 'New alarm'], alOnce:['একবার', 'Once'], alRepeat:['কবে বাজবে', 'Repeat'],
+    alNone:['কোনো অ্যালার্ম নেই। + চেপে যোগ করুন।', 'No alarms yet. Tap + to add one.'], alIsOff:['বন্ধ আছে', 'Off']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #alAdd{width:46px;height:46px;padding:0;border-radius:50%;font-size:27px;line-height:1}
+    #alList .card{padding:16px 18px;border-radius:18px;margin-bottom:11px}
+    #alList .altime{font-size:38px;line-height:1.15}
+    #alList .card.aloff .grow{opacity:.45}
+    #alList .btns{margin-top:12px}#alList .btns button{padding:7px 13px;font-size:14px;border-radius:18px}
+    #alList .alin{display:block;color:#0f766e}html.dark #alList .alin{color:#8fe0d1}
+    #alList input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;width:52px;height:30px;padding:0;border:0;border-radius:15px;background:#aebdb9;cursor:pointer;transition:background .2s}
+    #alList input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+    #alList input[type=checkbox]:checked{background:#0f766e}
+    #alList input[type=checkbox]:checked::after{transform:translateX(22px)}
+    #alBack{position:fixed;inset:0;z-index:12;background:#0007}
+    #alPanel{position:fixed;z-index:13;left:0;right:0;bottom:0;max-width:560px;max-height:92dvh;margin:auto;overflow:auto;border-radius:22px 22px 0 0}
+    #alPanel .card{margin:0;padding:18px;border-radius:22px 22px 0 0}
+    #alPanel #alAt{height:78px;font-size:38px;text-align:center;border-radius:16px}
+    .alseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0 13px;padding:4px;border-radius:14px;background:#e3ebe9}
+    .alseg label{position:relative}.alseg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+    .alseg span{display:block;padding:10px;border-radius:11px;text-align:center}
+    .alseg input:checked+span{background:#0f766e;color:#fff}
+    .alseg input:focus-visible+span{outline:3px solid #f2a93b}
+    html.dark .alseg{background:#101a18}
+    @media(prefers-reduced-motion:reduce){#alList input,#alList input::after{transition:none!important}}
+  </style>`);
+
+  /* Title with + */
+  const title = $('v-alarm').querySelector('h2'), top = el('div', { className:'row' });
+  const add = el('button', { type:'button', id:'alAdd', textContent:'+' }); add.dataset.a = 'alNew';
+  title.before(top); title.className = 'grow'; top.append(title, add); top.style.marginBottom = '12px';
+
+  /* New alarm panel */
+  $('v-alarm').insertAdjacentHTML('beforeend', '<div id="alBack" hidden></div><div id="alPanel" hidden></div>');
+  const form = $('alForm'); $('alPanel').append(form);
+  form.insertAdjacentHTML('afterbegin', '<div class="row"><h2 class="grow" data-t="alNew"></h2><button id="alHide" type="button" class="soft" data-a="close">✕</button></div>');
+  const every = $('alEvery'); every.defaultChecked = false; every.checked = false; every.closest('label').hidden = true;
+  every.closest('label').insertAdjacentHTML('afterend', `<div><span data-t="alRepeat"></span><div class="alseg">
+    <label><input type="radio" name="alRepeat" value="once" checked><span data-t="alOnce"></span></label>
+    <label><input type="radio" name="alRepeat" value="daily"><span data-t="alDaily"></span></label></div></div>`);
+  form.querySelectorAll('[name="alRepeat"]').forEach(r => r.onchange = () => { every.checked = r.value === 'daily' && r.checked; });
+  form.querySelector('button:not([type="button"])').style.cssText = 'width:100%;padding:14px;margin-top:6px';
+
+  const show = on => { $('alPanel').hidden = $('alBack').hidden = !on; };
+  add.onclick = () => {
+    if (!$('alAt').value) { const d = new Date(Date.now() + 60000); $('alAt').value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    show(true); $('alPanel').scrollTop = 0;
+  };
+  $('alHide').onclick = $('alBack').onclick = () => show(false);
+  form.addEventListener('reset', () => show(false));          /* the form resets only after a successful save */
+  addEventListener('hashchange', () => show(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+
+  /* Alarm cards */
+  const locale = () => lang === 'bn' ? 'bn-BD' : 'en-US';
+  function left(time) {
+    const d = new Date(), [h, m] = time.split(':'); d.setHours(h, m, 0, 0);
+    if (d <= Date.now()) d.setDate(d.getDate() + 1);
+    const min = Math.ceil((d - Date.now()) / 60000), hr = Math.floor(min / 60), n = x => x.toLocaleString(locale());
+    return lang === 'bn' ? `${hr ? n(hr) + ' ঘণ্টা ' : ''}${n(min % 60)} মিনিট পরে বাজবে` : `Rings in ${hr ? hr + ' hr ' : ''}${min % 60} min`;
+  }
+  function update(card) {
+    const c = card.querySelector('input[type=checkbox]'); if (!c) return;
+    card.classList.toggle('aloff', !c.checked);
+    card.querySelector('.alin').textContent = c.checked ? left(card.dataset.time) : t('alIsOff');
+  }
+  function decorate() {
+    const cards = [...$('alList').querySelectorAll(':scope > .card')];
+    if (!cards.length) { if (!$('alEmpty')) $('alList').append(el('p', { id:'alEmpty', textContent:t('alNone') })); return; }
+    for (const card of cards) {
+      if (card.dataset.time) continue;
+      const time = card.querySelector('.altime'), info = card.querySelector('small'), box = card.querySelector('input[type=checkbox]');
+      card.dataset.time = time.textContent;
+      const d = new Date(), [h, m] = card.dataset.time.split(':'); d.setHours(h, m, 0, 0);
+      time.textContent = d.toLocaleTimeString(locale(), { hour:'numeric', minute:'2-digit', hour12:true });
+      const parts = info.textContent.split(' | '); if (!parts.includes(t('alDaily'))) parts.splice(-1, 0, t('alOnce'));
+      info.textContent = parts.join(' · ');
+      info.after(el('small', { className:'alin' })); box.addEventListener('change', () => update(card)); update(card);
+    }
+  }
+  new MutationObserver(decorate).observe($('alList'), { childList:true });
+  decorate();
+  setInterval(() => { if (!document.hidden) $('alList').querySelectorAll('.card').forEach(update); }, 30000);
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
