@@ -3,469 +3,532 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f766e">
-<title>Amar Hisab</title>
+<meta name="theme-color" content="#0b4f4a">
+<title>Daily Life</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font:16px system-ui,sans-serif;background:#f1f5f4;color:#1c2b29}
-header{background:#0f766e;color:#fff;padding:16px;font-size:20px;font-weight:700}
-main{max-width:700px;margin:auto;padding:16px 16px 90px}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d5dedc}
-nav button{flex:1;padding:16px 2px;border:0;border-radius:0;background:none;color:#52635f;font-size:13px}
-nav button.on{color:#0f766e;font-weight:700;box-shadow:inset 0 3px #0f766e}
-.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
-input,select,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c3cfcc}
-input,select{width:100%;margin-bottom:8px;background:#fff;color:inherit}
-button{background:#0f766e;color:#fff;border:0;cursor:pointer}
-button.del{background:#fee2e2;color:#991b1b}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;background:#eef3f1;color:#17302d}
+header{position:sticky;top:0;z-index:5;background:#0b4f4a;padding:10px 14px 14px}
+.bar{display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:auto}
+.bar a{color:#fff;text-decoration:none;font-size:21px;font-weight:700}
+.round{width:44px;height:44px;border-radius:50%;padding:0;background:#ffffff22;color:#fff;font-size:24px;overflow:hidden;flex:none}
+.round img,.face{width:44px;height:44px;border-radius:50%;object-fit:cover;display:block;flex:none;background:#cfe0dc}
+#find{display:block;max-width:760px;margin:10px auto 0;border:0;border-radius:24px;padding:12px 18px}
+main{max-width:760px;margin:auto;padding:16px 14px 40px}
+h2{margin:4px 0 12px;font-size:21px}h3{margin:16px 0 8px}
+input,select,textarea,button{font:inherit}
+input,select,textarea{width:100%;padding:11px;margin-bottom:9px;border:1px solid #bccbc7;border-radius:9px;background:#fff;color:inherit}
+input[type=checkbox]{width:21px;height:21px;margin:0;flex:none}
+button{padding:10px 14px;border:0;border-radius:9px;background:#0f766e;color:#fff;cursor:pointer}
+button.del{background:#fde4e1;color:#96271b}
+button.soft{background:#dcebe7;color:#0b4f4a}
+:focus-visible{outline:3px solid #f2a93b;outline-offset:2px}
+.card{background:#fff;border-radius:13px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:10px;align-items:center}
 .grow{flex:1;min-width:0;overflow-wrap:anywhere}
-.row input[type=checkbox]{width:22px;height:22px;margin:0}
-.done{text-decoration:line-through;opacity:.55}
-small{color:#5d6e6a}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+small{color:#58706b}.done{text-decoration:line-through;opacity:.55}
+#slide{position:relative;height:210px;border-radius:16px;overflow:hidden;background:#12645d;color:#fff;margin-bottom:16px;display:grid;place-items:center;text-align:center}
+#slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s}
+#slide img.on{opacity:1}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:11px}
+#tiles button{background:#fff;color:#17302d;padding:17px 6px;border-radius:14px;font-weight:600}
+#tiles span{display:block;font-size:30px}
+#shade{position:fixed;inset:0;z-index:8;background:#0007}
+#menu{position:fixed;z-index:9;top:0;left:0;bottom:0;width:270px;max-width:85vw;background:#fff;padding:16px;overflow:auto}
+#menu button{display:block;width:100%;text-align:left;background:none;color:#17302d;padding:12px}
+#menu button.soft{background:#dcebe7;margin-top:10px}
 #photoList{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 #photoList img{width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:pointer}
 dialog{border:0;border-radius:12px;padding:12px;max-width:95vw}
 dialog img{display:block;max-width:100%;max-height:75vh;margin-bottom:10px}
-textarea{width:100%;min-height:220px;padding:11px;margin-bottom:8px;border:1px solid #c3cfcc;border-radius:8px;font:14px/1.5 monospace;white-space:pre;overflow:auto}
-.codeview{background:#10201d;color:#e3f1ee;padding:12px;border-radius:8px;overflow:auto;max-height:400px;font:13px/1.5 monospace}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.arabic{font:30px/2.1 "Amiri Quran","Scheherazade New","Noto Naskh Arabic",serif;margin:0 0 10px}
-.bangla{line-height:1.7;margin:0}
-#showBn{width:auto}
-[hidden]{display:none!important}
+textarea{min-height:200px;font:14px/1.5 monospace;white-space:pre}
+pre{background:#10201d;color:#e3f1ee;padding:12px;border-radius:8px;overflow:auto;max-height:400px;font:13px/1.5 monospace}
+.arabic{font:30px/2.1 "Amiri Quran","Noto Naskh Arabic",serif;margin:0 0 8px}
+#msgs{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.msg{max-width:80%;padding:9px 13px;border-radius:14px;background:#fff;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.mine{background:#c9e8e0;align-self:flex-end}
+.msg img{display:block;max-width:100%;border-radius:8px}
+#sendForm{display:flex;gap:8px;margin-top:10px}#sendForm input{margin:0}
+#call{position:fixed;inset:0;z-index:20;background:#08211f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#remote{width:100%;flex:1;min-height:0;background:#000;border-radius:12px}
+#local{position:absolute;right:26px;top:26px;width:105px;border-radius:10px}
+@media(prefers-reduced-motion:reduce){#slide img{transition:none}}
 </style>
 </head>
 <body>
-<header>Amar Hisab</header>
+<header>
+  <div class="bar">
+    <button class="round" id="menuBtn" data-a="menu">⋮</button>
+    <a href="#home">Daily Life</a>
+    <button class="round" id="meBtn" data-a="profile">👤</button>
+  </div>
+  <input id="find" type="search" data-p="findAll">
+</header>
+<div id="shade" hidden></div>
+<nav id="menu" hidden></nav>
+
 <main>
-  <section id="task">
-    <div class="card" id="total"></div>
-    <form class="card" id="taskForm">
-      <input id="title" placeholder="Ki kaj?" aria-label="Kaj" required>
-      <input id="date" type="date" aria-label="Tarikh" required>
-      <select id="kind" aria-label="Dhoron">
-        <option value="none">Shudhu kaj</option>
-        <option value="out">Khoroch</option>
-        <option value="in">Ay</option>
-      </select>
-      <input id="amount" type="number" min="0" step="0.01" placeholder="Koto taka?" aria-label="Taka" hidden>
-      <button>Jog korun</button>
-    </form>
-    <div id="taskList"></div>
-  </section>
+<section id="v-home"><div id="slide"></div><div id="tiles"></div></section>
+<section id="v-search"><h2 data-t="results"></h2><div id="found"></div></section>
 
-  <section id="photo" hidden>
-    <div class="card"><label>Chobi jog korun
-      <input id="photoInput" type="file" accept="image/*" multiple></label></div>
-    <div id="photoList"></div>
-  </section>
+<section id="v-profile"><h2 data-t="profile"></h2>
+  <div class="card" id="loginBox"><p id="loginNote"></p><button id="loginBtn" data-t="login"></button></div>
+  <form class="card" id="profileForm" hidden>
+    <img class="face" id="myFace" alt="">
+    <label><span data-t="picture"></span><input id="myPic" type="file" accept="image/*"></label>
+    <label><span data-t="yourName"></span><input id="myName" maxlength="50" required></label>
+    <label><span data-t="username"></span><input id="myUser" pattern="[a-z0-9_]{3,20}" autocapitalize="none" required></label>
+    <small data-t="userHelp"></small>
+    <div class="btns"><button data-t="save"></button><button type="button" class="del" id="logout" data-t="logout"></button></div>
+  </form>
+</section>
 
-  <section id="doc" hidden>
-    <div class="card"><label>Document jog korun
-      <input id="docInput" type="file" multiple></label>
-      <input id="search" type="search" placeholder="Document khujun" aria-label="Document khujun"></div>
-    <div id="docList"></div>
-  </section>
+<section id="v-message"><h2 data-t="message"></h2>
+  <div class="card" id="msgNote"></div>
+  <div id="msgBox" hidden>
+    <form class="card" id="userForm"><input id="userFind" data-p="findUser" autocapitalize="none" required><button data-t="search"></button></form>
+    <div id="userList"></div><h3 data-t="chats"></h3><div id="chatList"></div>
+  </div>
+</section>
 
-  <section id="code" hidden>
-    <form class="card" id="codeForm">
-      <input id="project" list="projects" placeholder="Project-er nam" aria-label="Project" required>
-      <datalist id="projects"></datalist>
-      <input id="codeName" placeholder="File-er nam, jemon app.js" aria-label="File-er nam" required>
-      <textarea id="codeText" placeholder="Code ekhane paste korun" aria-label="Code" spellcheck="false" required></textarea>
-      <div class="btns"><button id="codeSave">Save korun</button>
-      <button type="button" id="codeCancel" class="del" hidden>Batil</button></div>
-    </form>
-    <div class="card"><label>Ba file/ZIP jog korun (age project-er nam likhun)
-      <input id="codeFiles" type="file" multiple></label>
-      <input id="codeSearch" type="search" placeholder="Project, file ba code khujun" aria-label="Code khujun"></div>
-    <div id="codeList"></div>
-  </section>
+<section id="v-chat">
+  <div class="card row"><img class="face" id="peerFace" alt=""><b class="grow" id="peerName"></b>
+    <button id="audioBtn" data-a="audio">📞</button><button id="videoBtn" data-a="video">🎥</button></div>
+  <div id="msgs"></div>
+  <form id="sendForm"><button type="button" class="soft" id="clip" data-a="attach">📎</button>
+    <input id="msgText" data-p="write" maxlength="4000" autocomplete="off"><button data-t="send"></button></form>
+  <input id="msgFile" type="file" hidden>
+</section>
 
-  <section id="quran" hidden>
-    <div class="card">
-      <select id="surah" aria-label="Surah"></select>
-      <label><input id="showBn" type="checkbox" checked> Bangla onubad dekhan</label>
-      <div class="btns"><button id="quranAll">Puro Quran save korun</button></div>
-      <p><small id="quranMsg"></small></p>
-    </div>
-    <div id="ayahs"></div>
-  </section>
+<section id="v-task"><h2 data-t="task"></h2><div class="card" id="total"></div>
+  <form class="card" id="taskForm"><input id="title" data-p="what" required><input id="date" type="date" data-a="date" required>
+    <select id="kind" data-a="kind"><option value="none" data-t="only"></option><option value="out" data-t="cost"></option><option value="in" data-t="income"></option></select>
+    <input id="amount" type="number" min="0" step="0.01" data-p="money" hidden><button data-t="add"></button></form>
+  <div id="taskList"></div></section>
 
-  <section id="backup" hidden>
-    <div class="card"><p>Sob data ek file-e namiye rakhun.</p>
-      <button id="exportBtn">Backup namun</button></div>
-    <div class="card"><label>Backup ferot anun
-      <input id="importInput" type="file" accept=".json"></label></div>
-  </section>
+<section id="v-photo"><h2 data-t="photo"></h2><div class="card"><label><span data-t="addPhoto"></span><input id="photoIn" type="file" accept="image/*" multiple></label></div><div id="photoList"></div></section>
+<section id="v-doc"><h2 data-t="doc"></h2><div class="card"><label><span data-t="addDoc"></span><input id="docIn" type="file" multiple></label></div><div id="docList"></div></section>
+
+<section id="v-code"><h2 data-t="code"></h2>
+  <form class="card" id="codeForm"><input id="project" data-p="project" required><input id="codeName" data-p="fileName" required>
+    <textarea id="codeText" data-p="pasteCode" spellcheck="false" required></textarea>
+    <div class="btns"><button data-t="save"></button><button type="reset" class="del" data-t="cancel"></button></div></form>
+  <div class="card"><label><span data-t="addCode"></span><input id="codeIn" type="file" multiple></label></div><div id="codeList"></div></section>
+
+<section id="v-quran"><h2 data-t="quran"></h2><div class="card"><select id="surah" data-a="quran"></select>
+  <label class="row"><input id="showBn" type="checkbox" checked><span data-t="translation"></span></label>
+  <div class="btns"><button id="quranAll" data-t="saveQuran"></button></div><small id="quranMsg"></small></div><div id="ayahs"></div></section>
+
+<section id="v-backup"><h2 data-t="backup"></h2><div class="card"><p data-t="backupHelp"></p><button id="exportBtn" data-t="export"></button></div>
+  <div class="card"><label><span data-t="import"></span><input id="importIn" type="file" accept=".json"></label></div></section>
 </main>
 
-<nav>
-  <button data-tab="task" class="on">Kaj</button>
-  <button data-tab="photo">Chobi</button>
-  <button data-tab="doc">Document</button>
-  <button data-tab="code">Code</button>
-  <button data-tab="quran">Quran</button>
-  <button data-tab="backup">Backup</button>
-</nav>
-<dialog id="viewer"><img id="bigImg" alt=""><button id="closeBtn">Bondho</button></dialog>
+<dialog id="viewer"><img id="bigImg" alt=""><button id="closeBtn" data-t="close"></button></dialog>
+<div id="call" hidden><video id="remote" autoplay playsinline></video><video id="local" autoplay playsinline muted></video>
+  <b id="callName"></b><span id="callState"></span>
+  <div class="btns"><button id="accept" data-t="accept"></button><button id="mute" class="soft" data-t="mute"></button><button id="hang" class="del" data-t="hang"></button></div></div>
 
-<script>
-/* ---------- Database ---------- */
+<script type="module">
+/* ===== FIREBASE CONFIG: ekhane nijer man boshan ===== */
+const FIREBASE = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+/* ==================================================== */
+
+const T = {
+menu:['মেনু','Menu'],home:['হোম','Home'],profile:['প্রোফাইল','Profile'],message:['মেসেজ','Messages'],task:['কাজ','Tasks'],photo:['ছবি','Photos'],doc:['ডকুমেন্ট','Documents'],code:['কোড','Code'],quran:['কুরআন','Quran'],backup:['ব্যাকআপ','Backup'],
+findAll:['কাজ, ছবি, ডকুমেন্ট, কোড খুঁজুন','Search tasks, photos, documents, code'],results:['খোঁজার ফলাফল','Search results'],nothing:['কিছু পাওয়া যায়নি','Nothing found'],noPics:['ছবি যোগ করলে এখানে দেখা যাবে','Photos you add will appear here'],
+login:['Google দিয়ে লগইন','Sign in with Google'],logout:['লগআউট','Sign out'],loginHelp:['মেসেজ ও কলের জন্য লগইন করুন।','Sign in to use messages and calls.'],setup:['মেসেজ চালু করতে আগে Firebase config বসাতে হবে।','Add the Firebase config to turn on messages.'],
+picture:['প্রোফাইল ছবি','Profile picture'],yourName:['আপনার নাম','Your name'],username:['ইউজারনেম','Username'],userHelp:['৩-২০টি ছোট হাতের ইংরেজি অক্ষর, সংখ্যা বা _। পরে বদলানো যাবে না।','3-20 lowercase letters, numbers or _. This cannot be changed later.'],taken:['এই ইউজারনেম আগেই নেওয়া হয়েছে।','That username is taken.'],needProfile:['আগে প্রোফাইলে ইউজারনেম দিন।','Choose a username in your profile first.'],saved:['সেভ হয়েছে','Saved'],
+findUser:['ইউজারনেম লিখুন','Enter a username'],search:['খুঁজুন','Search'],chats:['কথোপকথন','Conversations'],write:['মেসেজ লিখুন','Write a message'],send:['পাঠান','Send'],attach:['ফাইল পাঠান','Send a file'],pick:['কাকে পাঠাবেন, তাকে বেছে নিন: ','Choose who to send this to: '],sendAsk:['এই ফাইল পাঠাবেন? ','Send this file? '],tooBig:['ফাইলটি ৬৫০ KB-এর বেশি, তাই পাঠানো যাবে না।','This file is over 650 KB and cannot be sent.'],
+audio:['অডিও কল','Audio call'],video:['ভিডিও কল','Video call'],calling:['কল যাচ্ছে...','Calling...'],incoming:['কল আসছে','Incoming call'],connecting:['সংযোগ হচ্ছে...','Connecting...'],connected:['সংযুক্ত','Connected'],accept:['ধরুন','Accept'],mute:['মাইক বন্ধ/চালু','Mute/unmute'],hang:['কল কাটুন','End call'],callFail:['কল সংযোগ করা যায়নি।','The call could not connect.'],
+what:['কী কাজ?','What needs doing?'],date:['তারিখ','Date'],kind:['ধরন','Type'],only:['শুধু কাজ','Task only'],cost:['খরচ','Expense'],income:['আয়','Income'],balance:['বাকি','Balance'],money:['কত টাকা?','Amount in taka'],add:['যোগ করুন','Add'],
+addPhoto:['ছবি যোগ করুন','Add photos'],addDoc:['ডকুমেন্ট যোগ করুন','Add documents'],project:['প্রজেক্টের নাম','Project name'],fileName:['ফাইলের নাম','File name'],pasteCode:['কোড পেস্ট করুন','Paste code'],addCode:['অথবা ফাইল/ZIP যোগ করুন (আগে প্রজেক্টের নাম লিখুন)','Or add files/ZIP (enter a project name first)'],needProject:['আগে প্রজেক্টের নাম লিখুন।','Enter a project name first.'],
+save:['সেভ করুন','Save'],cancel:['বাতিল','Cancel'],copy:['কপি','Copy'],edit:['এডিট','Edit'],download:['ডাউনলোড','Download'],share:['শেয়ার','Share'],del:['মুছুন','Delete'],sure:['এটি মুছে ফেলবেন?','Delete this?'],close:['বন্ধ করুন','Close'],
+translation:['বাংলা অনুবাদ দেখান','Show Bangla translation'],saveQuran:['পুরো কুরআন সেভ করুন','Save the whole Quran'],loading:['লোড হচ্ছে...','Loading...'],netFail:['লোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।','Could not load. Check your internet and try again.'],
+backupHelp:['কাজ, ছবি, ডকুমেন্ট ও কোড এক ফাইলে নামান। মেসেজ এতে থাকে না।','Download tasks, photos, documents and code in one file. Messages are not included.'],export:['ব্যাকআপ নামান','Download backup'],import:['ব্যাকআপ ফেরত আনুন','Restore a backup'],error:['সমস্যা হয়েছে: ','Something went wrong: ']
+};
 const $ = id => document.getElementById(id);
-let urls = [];
-
-function openDb(name, storeName, options) {
-  return new Promise((ok, fail) => {
-    const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(storeName, options);
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => fail(r.error);
-  });
-}
-async function run(dbPromise, storeName, mode, action) {
-  const db = await dbPromise;
-  return new Promise((ok, fail) => {
-    const tx = db.transaction(storeName, mode);
-    const req = action(tx.objectStore(storeName));
-    tx.oncomplete = () => ok(req.result);
-    tx.onerror = tx.onabort = () => fail(tx.error);
-  });
-}
-const mainDb = openDb('amar-hisab', 'items', { keyPath: 'id' });
-const quranDb = openDb('amar-quran', 'pages');
-const store = (mode, action) => run(mainDb, 'items', mode, action);
-const cache = (mode, action) => run(quranDb, 'pages', mode, action);
-
-const getAll = () => store('readonly', s => s.getAll());
-const save = item => store('readwrite', s => s.put(item));
+const pref = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+let lang = pref.get('lang') || 'bn';
+const t = k => T[k][lang === 'bn' ? 0 : 1];
+const fail = e => { console.error(e); alert(t('error') + (e?.message || e)); };
+const safe = fn => async (...a) => { try { return await fn(...a); } catch (e) { fail(e); } };
+const go = h => { location.hash = h; };
 const newId = () => Date.now() + '-' + Math.random().toString(36).slice(2);
-const showError = e => alert('Somossa hoyeche: ' + (e?.message || e));
-
-function el(tag, props = {}, ...kids) {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...kids);
-  return e;
-}
-function delBtn(item) {
-  return el('button', { type: 'button', className: 'del', textContent: 'Muchun', onclick: async () => {
-    if (!confirm('Eta muche felben?')) return;
-    try { await store('readwrite', s => s.delete(item.id)); await render(); }
-    catch (e) { showError(e); }
-  }});
-}
-function fileUrl(file) {
-  const u = URL.createObjectURL(file);
-  urls.push(u);
-  return u;
-}
-function download(blob, name) {
-  const u = URL.createObjectURL(blob);
-  el('a', { href: u, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(u), 60000);
-}
-
-/* ---------- Sob list dekhano ---------- */
-async function render() {
-  const all = (await getAll()).sort((a, b) => b.created - a.created);
-  urls.forEach(u => URL.revokeObjectURL(u));
-  urls = [];
-  renderTasks(all);
-  renderPhotos(all);
-  renderDocs(all);
-  renderCode(all);
-}
-
-function renderTasks(all) {
-  const tasks = all.filter(x => x.type === 'task')
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const sum = k => tasks.filter(t => t.kind === k).reduce((n, t) => n + t.amount, 0);
-  const income = sum('in'), cost = sum('out');
-  $('total').textContent =
-    `Ay: ৳${income.toFixed(2)} | Khoroch: ৳${cost.toFixed(2)} | Baki: ৳${(income - cost).toFixed(2)}`;
-
-  $('taskList').replaceChildren(...tasks.map(t => {
-    const money = t.kind === 'none' ? '' :
-      ` | ${t.kind === 'in' ? 'Ay' : 'Khoroch'} ৳${t.amount.toFixed(2)}`;
-    const check = el('input', { type: 'checkbox', checked: t.done, onchange: async () => {
-      try { await save({ ...t, done: check.checked }); await render(); }
-      catch (e) { showError(e); }
-    }});
-    check.setAttribute('aria-label', 'Kaj shesh');
-    return el('div', { className: 'card row' }, check,
-      el('div', { className: 'grow' },
-        el('div', { textContent: t.title, className: t.done ? 'done' : '' }),
-        el('small', { textContent: t.date + money })),
-      delBtn(t));
-  }));
-}
-
-function renderPhotos(all) {
-  $('photoList').replaceChildren(...all.filter(x => x.type === 'photo').map(p => {
-    const src = fileUrl(p.file);
-    return el('div', { className: 'card' },
-      el('img', { src, alt: p.name, onclick: () => {
-        $('bigImg').src = src;
-        $('viewer').showModal();
-      }}), delBtn(p));
-  }));
-}
-
-function renderDocs(all) {
-  const q = $('search').value.toLowerCase();
-  $('docList').replaceChildren(...all
-    .filter(x => x.type === 'doc' && x.name.toLowerCase().includes(q))
-    .map(d => el('div', { className: 'card row' },
-      el('div', { className: 'grow' },
-        el('a', { href: fileUrl(d.file), download: d.name, textContent: d.name }),
-        el('br'),
-        el('small', { textContent: Math.ceil(d.file.size / 1024) + ' KB' })),
-      delBtn(d))));
-}
-
-/* ---------- Tab ---------- */
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== b.dataset.tab);
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  if (b.dataset.tab === 'quran') startQuran();
-});
-
-/* ---------- Kaj ---------- */
 const today = () => new Date().toLocaleDateString('en-CA');
-$('date').value = today();
-$('kind').onchange = () => {
-  const money = $('kind').value !== 'none';
-  $('amount').hidden = !money;
-  $('amount').required = money;
-  if (!money) $('amount').value = '';
-};
-$('taskForm').onsubmit = async e => {
-  e.preventDefault();
-  try {
-    await save({ id: newId(), type: 'task', created: Date.now(), done: false,
-      title: $('title').value.trim(), date: $('date').value,
-      kind: $('kind').value, amount: Number($('amount').value) || 0 });
-    $('taskForm').reset();
-    $('date').value = today();
-    $('kind').onchange();
-    await render();
-  } catch (err) { showError(err); }
-};
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+const btn = (key, onclick, className = '') => el('button', { type:'button', textContent:t(key), onclick:safe(onclick), className });
 
-/* ---------- Chobi ar Document ---------- */
-function addFiles(input, type) {
-  input.onchange = async () => {
-    try {
-      for (const file of input.files)
-        await save({ id: newId(), type, name: file.name, file, created: Date.now() });
-    } catch (e) { showError(e); }
-    input.value = '';
-    await render().catch(showError);
+/* ---------- Local storage ---------- */
+function openDb(name, storeName, opts) {
+  const ready = new Promise((ok, no) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(storeName, opts);
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+  return async (mode, action) => {
+    const db = await ready;
+    return new Promise((ok, no) => {
+      const tx = db.transaction(storeName, mode), req = action(tx.objectStore(storeName));
+      tx.oncomplete = () => ok(req.result); tx.onerror = tx.onabort = () => no(tx.error);
+    });
   };
 }
-addFiles($('photoInput'), 'photo');
-addFiles($('docInput'), 'doc');
-$('search').oninput = () => render().catch(showError);
+const store = openDb('amar-hisab', 'items', { keyPath:'id' });
+const pages = openDb('amar-quran', 'pages');
+const save = x => store('readwrite', s => s.put(x));
+let items = [], urls = [], editing = null, slideNo = 0;
+
+const fileUrl = f => { const u = URL.createObjectURL(f); urls.push(u); return u; };
+function download(file, name) {
+  const u = URL.createObjectURL(file);
+  el('a', { href:u, download:name }).click();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+const delBtn = x => btn('del', async () => {
+  if (!confirm(t('sure'))) return;
+  await store('readwrite', s => s.delete(x.id)); await refresh();
+}, 'del');
+function view(src) { $('bigImg').src = src; $('viewer').showModal(); }
 $('closeBtn').onclick = () => $('viewer').close();
 
-/* ---------- Project code ---------- */
-let editing = null;
-const isText = f => f.size < 1000000 &&
-  /\.(txt|md|js|jsx|ts|tsx|html?|css|scss|json|py|java|kt|dart|php|c|cpp|h|cs|go|rs|rb|sql|xml|ya?ml|sh|vue|svelte)$/i.test(f.name);
+async function refresh() {
+  const all = await store('readonly', s => s.getAll());
+  items = all.sort((a, b) => b.created - a.created);
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const of = type => items.filter(x => x.type === type);
 
-function resetCodeForm(keepProject) {
-  const p = $('project').value;
-  editing = null;
-  $('codeForm').reset();
-  if (keepProject) $('project').value = p;
-  $('codeCancel').hidden = true;
-  $('codeSave').textContent = 'Save korun';
-}
-$('codeCancel').onclick = () => resetCodeForm(false);
+  const pics = items.filter(x => ['photo','doc'].includes(x.type) && x.file?.type.startsWith('image/')).slice(0, 12);
+  $('slide').replaceChildren(...(pics.length ? pics.map((p, i) => el('img', { src:fileUrl(p.file), alt:p.name, className:i ? '' : 'on' })) : [t('noPics')]));
+  slideNo = 0;
 
-$('codeForm').onsubmit = async e => {
-  e.preventDefault();
-  try {
-    await save({ id: editing?.id || newId(), type: 'code',
-      created: editing?.created || Date.now(),
-      project: $('project').value.trim(), name: $('codeName').value.trim(),
-      text: $('codeText').value });
-    resetCodeForm(true);
-    await render();
-  } catch (err) { showError(err); }
-};
+  const tasks = of('task').sort((a, b) => b.date.localeCompare(a.date));
+  const sum = k => tasks.filter(x => x.kind === k).reduce((n, x) => n + x.amount, 0);
+  const taka = n => '৳' + n.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  $('total').textContent = `${t('income')}: ${taka(sum('in'))} | ${t('cost')}: ${taka(sum('out'))} | ${t('balance')}: ${taka(sum('in') - sum('out'))}`;
+  $('taskList').replaceChildren(...tasks.map(x => {
+    const c = el('input', { type:'checkbox', checked:x.done, onchange:safe(async () => { await save({ ...x, done:c.checked }); await refresh(); }) });
+    c.setAttribute('aria-label', x.title);
+    return el('div', { className:'card row' }, c, el('div', { className:'grow' }, el('div', { textContent:x.title, className:x.done ? 'done' : '' }),
+      el('small', { textContent:x.date + (x.kind === 'none' ? '' : ` | ${t(x.kind === 'in' ? 'income' : 'cost')} ${taka(x.amount)}`) })), delBtn(x));
+  }));
 
-$('codeFiles').onchange = async e => {
-  const project = $('project').value.trim();
-  if (!project) {
-    alert('Age upore project-er nam likhun.');
-    e.target.value = '';
-    return;
-  }
-  try {
-    for (const f of e.target.files) {
-      const item = { id: newId(), type: 'code', created: Date.now(), project, name: f.name };
-      if (isText(f)) item.text = await f.text(); else item.file = f;
-      await save(item);
+  const shareBtn = x => btn('share', () => { sharing = x; go('message'); paint(); }, 'soft');
+  $('photoList').replaceChildren(...of('photo').map(x => {
+    const src = fileUrl(x.file);
+    return el('div', { className:'card' }, el('img', { src, alt:x.name, onclick:() => view(src) }), el('div', { className:'btns' }, shareBtn(x), delBtn(x)));
+  }));
+  $('docList').replaceChildren(...of('doc').map(x => el('div', { className:'card' }, el('b', { className:'grow', textContent:x.name }),
+    el('div', { className:'btns' }, btn('download', () => download(x.file, x.name)), shareBtn(x), delBtn(x)))));
+
+  let last = null; const out = [];
+  for (const x of of('code').sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name))) {
+    if (x.project !== last) out.push(el('h3', { textContent:last = x.project }));
+    const b = el('div', { className:'btns' }), d = el('details', { className:'card' }, el('summary', { textContent:x.name }));
+    if (x.text !== undefined) {
+      d.append(el('pre', { textContent:x.text }));
+      b.append(btn('copy', () => navigator.clipboard.writeText(x.text)), btn('edit', () => {
+        editing = x; $('project').value = x.project; $('codeName').value = x.name; $('codeText').value = x.text; $('codeForm').scrollIntoView({ block:'center' });
+      }));
     }
-    await render();
-  } catch (err) { showError(err); }
-  e.target.value = '';
-};
-
-function codeCard(c) {
-  const btns = el('div', { className: 'btns' });
-  const card = el('details', { className: 'card' }, el('summary', { textContent: c.name }));
-  if (c.text !== undefined) {
-    card.append(el('pre', { className: 'codeview', textContent: c.text }));
-    const copy = el('button', { textContent: 'Copy', onclick: async () => {
-      try {
-        await navigator.clipboard.writeText(c.text);
-        copy.textContent = 'Copy hoyeche';
-        setTimeout(() => copy.textContent = 'Copy', 1500);
-      } catch (e) { showError(e); }
-    }});
-    btns.append(copy, el('button', { textContent: 'Edit', onclick: () => {
-      editing = c;
-      $('project').value = c.project;
-      $('codeName').value = c.name;
-      $('codeText').value = c.text;
-      $('codeCancel').hidden = false;
-      $('codeSave').textContent = 'Update korun';
-      $('codeForm').scrollIntoView();
-    }}));
-  }
-  btns.append(el('button', { textContent: 'Download', onclick: () =>
-    download(c.file || new Blob([c.text], { type: 'text/plain' }), c.name) }), delBtn(c));
-  card.append(btns);
-  return card;
-}
-
-function renderCode(all) {
-  const list = all.filter(x => x.type === 'code')
-    .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name));
-  if (editing && !list.some(c => c.id === editing.id)) resetCodeForm(false);
-  $('projects').replaceChildren(
-    ...[...new Set(list.map(c => c.project))].map(p => el('option', { value: p })));
-  const q = $('codeSearch').value.toLowerCase();
-  const out = [];
-  let last = null;
-  for (const c of list) {
-    if (!`${c.project}\n${c.name}\n${c.text || ''}`.toLowerCase().includes(q)) continue;
-    if (c.project !== last) {
-      last = c.project;
-      out.push(el('h3', { textContent: last }));
-    }
-    out.push(codeCard(c));
+    b.append(btn('download', () => download(x.file || new Blob([x.text]), x.name)), delBtn(x));
+    d.append(b); out.push(d);
   }
   $('codeList').replaceChildren(...out);
+  showFound();
 }
-$('codeSearch').oninput = () => render().catch(showError);
+setInterval(() => {
+  const p = $('slide').querySelectorAll('img');
+  if (p.length < 2 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  p[slideNo].classList.remove('on'); slideNo = (slideNo + 1) % p.length; p[slideNo].classList.add('on');
+}, 3500);
+
+function showFound() {
+  const q = $('find').value.trim().toLowerCase();
+  const hits = q ? items.filter(x => [x.title, x.name, x.project, x.text].join('\n').toLowerCase().includes(q)) : [];
+  $('found').replaceChildren(...(hits.length ? hits.map(x => el('div', { className:'card row' }, el('div', { className:'grow' }, el('b', { textContent:x.title || x.name }), el('br'), el('small', { textContent:t(x.type) })),
+    el('button', { textContent:'→', onclick:() => go(x.type) }))) : [t('nothing')]));
+}
+$('find').oninput = () => { showFound(); go($('find').value.trim() ? 'search' : 'home'); };
+
+/* ---------- Forms ---------- */
+$('date').value = today();
+$('kind').onchange = () => { const m = $('kind').value !== 'none'; $('amount').hidden = !m; $('amount').required = m; if (!m) $('amount').value = ''; };
+$('taskForm').onsubmit = safe(async e => {
+  e.preventDefault();
+  await save({ id:newId(), type:'task', created:Date.now(), done:false, title:$('title').value.trim(), date:$('date').value, kind:$('kind').value, amount:Number($('amount').value) || 0 });
+  $('taskForm').reset(); $('date').value = today(); $('kind').onchange(); await refresh();
+});
+for (const type of ['photo', 'doc']) $(type + 'In').onchange = safe(async e => {
+  for (const file of e.target.files) await save({ id:newId(), type, name:file.name, file, created:Date.now() });
+  e.target.value = ''; await refresh();
+});
+$('codeForm').onreset = () => { editing = null; };
+$('codeForm').onsubmit = safe(async e => {
+  e.preventDefault();
+  await save({ id:editing?.id || newId(), type:'code', created:editing?.created || Date.now(), project:$('project').value.trim(), name:$('codeName').value.trim(), text:$('codeText').value });
+  $('codeForm').reset(); await refresh();
+});
+$('codeIn').onchange = safe(async e => {
+  const project = $('project').value.trim();
+  if (!project) { e.target.value = ''; return alert(t('needProject')); }
+  for (const f of e.target.files) {
+    const x = { id:newId(), type:'code', created:Date.now(), project, name:f.name };
+    if (f.size < 1e6 && /\.(txt|md|jsx?|tsx?|html?|s?css|json|py|java|kt|dart|php|c|cpp|h|cs|go|rs|rb|sql|xml|ya?ml|sh|vue)$/i.test(f.name)) x.text = await f.text(); else x.file = f;
+    await save(x);
+  }
+  e.target.value = ''; await refresh();
+});
+
+/* ---------- Backup ---------- */
+const dataUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+$('exportBtn').onclick = safe(async () => {
+  const out = [];
+  for (const x of items) out.push(x.file ? { ...x, file:await dataUrl(x.file) } : x);
+  download(new Blob([JSON.stringify(out)], { type:'application/json' }), `daily-life-${today()}.json`);
+});
+$('importIn').onchange = safe(async e => {
+  const f = e.target.files[0]; if (!f) return;
+  for (const x of JSON.parse(await f.text())) { if (x.file) x.file = await (await fetch(x.file)).blob(); await save(x); }
+  e.target.value = ''; await refresh(); alert(t('saved'));
+});
 
 /* ---------- Quran ---------- */
-const API = 'https://api.alquran.cloud/v1/';
-async function load(path) {
-  const saved = await cache('readonly', s => s.get(path));
-  if (saved) return saved;
-  const res = await fetch(API + path);
-  if (!res.ok) throw new Error('Quran server: ' + res.status);
-  const { data } = await res.json();
-  await cache('readwrite', s => s.put(data, path));
-  return data;
+let quranReady = false, quranReq = 0;
+async function quranLoad(path) {
+  const old = await pages('readonly', s => s.get(path)); if (old) return old;
+  const r = await fetch('https://api.alquran.cloud/v1/' + path); if (!r.ok) throw new Error(r.status);
+  const { data } = await r.json(); await pages('readwrite', s => s.put(data, path)); return data;
 }
 const surahPath = n => `surah/${n}/editions/quran-uthmani,bn.bengali`;
-
-let quranStarted = false, quranRequest = 0;
 async function startQuran() {
-  if (quranStarted) return;
-  quranStarted = true;
-  $('quranMsg').textContent = 'Load hocche...';
+  if (quranReady) return; quranReady = true; $('quranMsg').textContent = t('loading');
   try {
-    const list = await load('surah');
-    $('surah').replaceChildren(...list.map(s => el('option', {
-      value: s.number, textContent: `${s.number}. ${s.englishName} (${s.name})` })));
-    let last = null;
-    try { last = localStorage.getItem('lastSurah'); } catch {}
-    $('surah').value = last || '1';
-    await showSurah();
-  } catch (e) {
-    quranStarted = false;
-    $('quranMsg').textContent = 'Load hoyni. Internet dekhe abar Quran tab-e chapun.';
-  }
+    const list = await quranLoad('surah');
+    $('surah').replaceChildren(...list.map(s => el('option', { value:s.number, textContent:`${s.number}. ${s.englishName} (${s.name})` })));
+    $('surah').value = pref.get('lastSurah') || '1'; await showSurah();
+  } catch { quranReady = false; $('quranMsg').textContent = t('netFail'); }
 }
-
 async function showSurah() {
-  const n = $('surah').value, mine = ++quranRequest;
-  $('quranMsg').textContent = 'Load hocche...';
-  $('ayahs').replaceChildren();
+  const n = $('surah').value, mine = ++quranReq; $('ayahs').replaceChildren(); $('quranMsg').textContent = t('loading');
   try {
-    const [ar, bn] = await load(surahPath(n));
-    if (mine !== quranRequest) return;
-    $('ayahs').replaceChildren(...ar.ayahs.map((a, i) => el('div', { className: 'card' },
-      el('small', { textContent: `${n}:${a.numberInSurah}` }),
-      el('p', { className: 'arabic', lang: 'ar', dir: 'rtl', textContent: a.text }),
-      el('p', { className: 'bangla', lang: 'bn', textContent: bn.ayahs[i].text,
-        hidden: !$('showBn').checked }))));
-    $('quranMsg').textContent = `Onubad: ${bn.edition.name} | Source: alquran.cloud`;
-    try { localStorage.setItem('lastSurah', n); } catch {}
-  } catch (e) {
-    if (mine === quranRequest)
-      $('quranMsg').textContent = 'Ei surah load hoyni. Internet dekhe abar cheshta korun.';
-  }
+    const [ar, bn] = await quranLoad(surahPath(n)); if (mine !== quranReq) return;
+    $('ayahs').replaceChildren(...ar.ayahs.map((a, i) => el('div', { className:'card' }, el('small', { textContent:`${n}:${a.numberInSurah}` }),
+      el('p', { className:'arabic', lang:'ar', dir:'rtl', textContent:a.text }), el('div', { className:'bn', lang:'bn', textContent:bn.ayahs[i].text, hidden:!$('showBn').checked }))));
+    $('quranMsg').textContent = `${bn.edition.name} | alquran.cloud`; pref.set('lastSurah', n);
+  } catch { if (mine === quranReq) $('quranMsg').textContent = t('netFail'); }
 }
 $('surah').onchange = showSurah;
-$('showBn').onchange = () => document.querySelectorAll('.bangla')
-  .forEach(p => p.hidden = !$('showBn').checked);
-
+$('showBn').onchange = () => document.querySelectorAll('.bn').forEach(x => x.hidden = !$('showBn').checked);
 $('quranAll').onclick = async () => {
   $('quranAll').disabled = true;
-  try {
-    for (let n = 1; n <= 114; n++) {
-      $('quranMsg').textContent = `Save hocche: ${n}/114`;
-      await load(surahPath(n));
-      await new Promise(r => setTimeout(r, 300));
-    }
-    $('quranMsg').textContent = '114 ta surah save hoyeche.';
-  } catch (e) {
-    $('quranMsg').textContent = 'Majhpothe theme geche. Abar button-e chaple baki-ta theke shuru hobe.';
-  }
+  try { for (let n = 1; n <= 114; n++) { $('quranMsg').textContent = `${n}/114`; await quranLoad(surahPath(n)); await new Promise(r => setTimeout(r, 300)); } $('quranMsg').textContent = t('saved'); }
+  catch { $('quranMsg').textContent = t('netFail'); }
   $('quranAll').disabled = false;
 };
 
-/* ---------- Backup ---------- */
-const toDataUrl = file => new Promise((ok, fail) => {
-  const r = new FileReader();
-  r.onload = () => ok(r.result);
-  r.onerror = () => fail(r.error);
-  r.readAsDataURL(file);
+/* ---------- Login and profile ---------- */
+let F, auth, db, me = null, prof = null, stops = [], chats = [], sharing = null, peer = null, stopChat = null;
+const people = new Map();
+const NOFACE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><rect width="44" height="44" fill="#a9c7c0"/><circle cx="22" cy="17" r="8" fill="#fff"/><path d="M6 44a16 16 0 0 1 32 0" fill="#fff"/></svg>');
+const face = p => /^data:image\/(jpeg|png);/.test(p?.photo || '') ? p.photo : NOFACE;
+async function person(uid) {
+  if (!people.has(uid)) { const s = await F.getDoc(F.doc(db, 'users', uid)); people.set(uid, s.exists() ? s.data() : { name:'?', username:'?' }); }
+  return people.get(uid);
+}
+async function shrink(file, max, square) {
+  const b = await createImageBitmap(file), side = Math.min(b.width, b.height), w = square ? side : b.width, h = square ? side : b.height;
+  const k = Math.min(1, max / Math.max(w, h)), c = el('canvas', { width:Math.round(w * k), height:Math.round(h * k) }), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(b, (b.width - w) / 2, (b.height - h) / 2, w, h, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .7);
+}
+async function initFirebase() {
+  if (!FIREBASE.apiKey) return;
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  const mods = await Promise.all(['app', 'auth', 'firestore'].map(n => import(base + n + '.js')));
+  F = Object.assign({}, ...mods); const app = F.initializeApp(FIREBASE); auth = F.getAuth(app); db = F.getFirestore(app);
+  F.onAuthStateChanged(auth, safe(async u => {
+    stops.forEach(s => s()); stops = []; me = u; prof = null; chats = []; people.clear();
+    if (u) { const s = await F.getDoc(F.doc(db, 'users', u.uid)); if (me !== u) return; if (s.exists()) { prof = s.data(); listen(); } else go('profile'); }
+    paint(); route();
+  }));
+}
+function paint() {
+  $('meBtn').replaceChildren(me ? el('img', { src:face(prof), alt:'' }) : '👤');
+  $('loginBox').hidden = !!me; $('profileForm').hidden = !me;
+  $('loginBtn').disabled = !auth; $('loginNote').textContent = t(FIREBASE.apiKey ? 'loginHelp' : 'setup');
+  if (me) { $('myFace').src = face(prof); $('myName').value = prof?.name || me.displayName || ''; $('myUser').value = prof?.username || ''; $('myUser').disabled = !!prof; }
+  $('msgBox').hidden = !prof; $('msgNote').hidden = !!prof && !sharing;
+  $('msgNote').textContent = prof ? (sharing ? t('pick') + sharing.name : '') : t(!FIREBASE.apiKey ? 'setup' : me ? 'needProfile' : 'loginHelp');
+  safe(paintChats)();
+}
+$('loginBtn').onclick = () => F.signInWithPopup(auth, new F.GoogleAuthProvider()).catch(e => { if (!/popup-closed|cancelled-popup/.test(e.code)) fail(e); });
+$('logout').onclick = safe(() => { if (call) endCall(); return F.signOut(auth); });
+$('profileForm').onsubmit = safe(async e => {
+  e.preventDefault();
+  const username = prof?.username || $('myUser').value.trim(), pic = $('myPic').files[0];
+  const next = { name:$('myName').value.trim(), username, photo:pic ? await shrink(pic, 200, true) : prof?.photo || '' };
+  const batch = F.writeBatch(db);
+  if (!prof) {
+    const ref = F.doc(db, 'usernames', username);
+    if ((await F.getDoc(ref)).exists()) return alert(t('taken'));
+    batch.set(ref, { uid:me.uid });
+  }
+  batch.set(F.doc(db, 'users', me.uid), next); await batch.commit();
+  const first = !prof; prof = next; $('myPic').value = ''; if (first) listen(); paint(); alert(t('saved'));
 });
-$('exportBtn').onclick = async () => {
-  try {
-    const out = [];
-    for (const x of await getAll())
-      out.push(x.file ? { ...x, file: await toDataUrl(x.file) } : x);
-    download(new Blob([JSON.stringify(out)], { type: 'application/json' }),
-      `amar-hisab-${today()}.json`);
-  } catch (e) { showError(e); }
-};
-$('importInput').onchange = async e => {
-  try {
-    const file = e.target.files[0];
-    if (!file) return;
-    for (const x of JSON.parse(await file.text())) {
-      if (x.file) x.file = await (await fetch(x.file)).blob();
-      await save(x);
-    }
-    await render();
-    alert('Backup ferot esheche.');
-  } catch (err) { showError(err); }
-  e.target.value = '';
-};
 
-/* ---------- Shuru ---------- */
+/* ---------- Messages ---------- */
+const chatId = uid => [me.uid, uid].sort().join('_');
+function listen() {
+  stops.push(F.onSnapshot(F.query(F.collection(db, 'chats'), F.where('members', 'array-contains', me.uid)), s => {
+    chats = s.docs.map(d => d.data({ serverTimestamps:'estimate' })).sort((a, b) => b.at.toMillis() - a.at.toMillis()); safe(paintChats)();
+  }, fail));
+  stops.push(F.onSnapshot(F.query(F.collection(db, 'calls'), F.where('to', '==', me.uid), F.where('status', '==', 'ringing')), s => {
+    for (const c of s.docChanges()) if (c.type === 'added') safe(ring)(c.doc);
+  }, fail));
+}
+const personRow = (uid, p, note) => el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }),
+  el('div', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:'@' + p.username + (note ? ' · ' + note : '') })), btn('message', () => go('chat/' + uid)));
+async function paintChats() {
+  if (!prof) return $('chatList').replaceChildren();
+  const mine = me.uid, list = chats;
+  const rows = await Promise.all(list.map(async c => { const uid = c.members.find(x => x !== mine); return personRow(uid, await person(uid), c.last); }));
+  if (list === chats) $('chatList').replaceChildren(...rows);
+}
+$('userForm').onsubmit = safe(async e => {
+  e.preventDefault();
+  const q = $('userFind').value.trim().toLowerCase().replace(/^@/, ''); if (!q) return;
+  const s = await F.getDocs(F.query(F.collection(db, 'users'), F.where('username', '>=', q), F.where('username', '<=', q + '\uf8ff'), F.limit(10)));
+  const rows = s.docs.filter(d => d.id !== me.uid).map(d => personRow(d.id, d.data()));
+  $('userList').replaceChildren(...(rows.length ? rows : [t('nothing')]));
+});
+async function openChat(uid) {
+  if (!prof) return go('message');
+  peer = uid; $('msgs').replaceChildren();
+  const p = await person(uid); if (peer !== uid) return;
+  $('peerName').textContent = `${p.name} @${p.username}`; $('peerFace').src = face(p);
+  stopChat = F.onSnapshot(F.query(F.collection(db, 'chats', chatId(uid), 'messages'), F.orderBy('at', 'desc'), F.limit(50)), s => {
+    $('msgs').replaceChildren(...s.docs.reverse().map(d => {
+      const m = d.data(), box = el('div', { className:'msg' + (m.from === me.uid ? ' mine' : '') });
+      if (m.text) box.append(m.text);
+      if (m.file && /^data:/.test(m.file.data)) {
+        if (/^data:image\/jpeg;/.test(m.file.data)) box.append(el('img', { src:m.file.data, alt:m.file.name }));
+        box.append(el('button', { className:'soft', textContent:'⬇ ' + m.file.name, onclick:safe(async () => download(await (await fetch(m.file.data)).blob(), m.file.name)) }));
+      }
+      return box;
+    }));
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  }, fail);
+  if (sharing) { const x = sharing; sharing = null; paint(); if (confirm(t('sendAsk') + x.name)) await sendFile(uid, x.file, x.name); }
+}
+async function send(uid, body, last) {
+  const ref = F.doc(db, 'chats', chatId(uid)), batch = F.writeBatch(db), at = F.serverTimestamp();
+  batch.set(ref, { members:[me.uid, uid].sort(), last:last.slice(0, 60), at }, { merge:true });
+  batch.set(F.doc(F.collection(ref, 'messages')), { from:me.uid, at, ...body }); await batch.commit();
+}
+async function sendFile(uid, file, name) {
+  let data;
+  if (/^image\/(jpeg|png|webp)$/.test(file.type)) { data = await shrink(file, 1000); name = name.replace(/\.\w+$/, '') + '.jpg'; }
+  else if (file.size <= 650000) data = await dataUrl(file);
+  if (!data || data.length > 900000) return alert(t('tooBig'));
+  await send(uid, { file:{ name, data } }, '📎 ' + name);
+}
+$('sendForm').onsubmit = safe(async e => { e.preventDefault(); const text = $('msgText').value.trim(); if (!text) return; $('msgText').value = ''; try { await send(peer, { text }, text); } catch (x) { $('msgText').value = text; throw x; } });
+$('clip').onclick = () => $('msgFile').click();
+$('msgFile').onchange = safe(async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await sendFile(peer, f, f.name); });
+
+/* ---------- Audio/video call ---------- */
+let call = null;
+const state = k => $('callState').textContent = t(k);
+function showCall(name, key, incoming) { $('callName').textContent = name; state(key); $('accept').hidden = !incoming; $('mute').hidden = incoming; $('call').hidden = false; }
+async function connect(c, kind) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio:true, video:kind === 'video' });
+  if (call !== c) { stream.getTracks().forEach(x => x.stop()); return false; }
+  c.stream = stream; $('local').srcObject = stream; $('local').hidden = kind !== 'video';
+  c.pc = new RTCPeerConnection({ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] });
+  stream.getTracks().forEach(x => c.pc.addTrack(x, stream));
+  c.pc.ontrack = e => { $('remote').srcObject = e.streams[0]; };
+  c.pc.onconnectionstatechange = () => { if (call !== c) return; if (c.pc.connectionState === 'connected') state('connected'); if (c.pc.connectionState === 'failed') { endCall(); alert(t('callFail')); } };
+  return true;
+}
+const gathered = pc => new Promise(ok => { if (pc.iceGatheringState === 'complete') return ok(); setTimeout(ok, 4000); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok()); });
+function watch(c) {
+  c.stop = F.onSnapshot(c.ref, safe(async s => {
+    if (call !== c) return; const d = s.data();
+    if (!d || d.status === 'ended') return endCall(false);
+    if (d.status === 'active' && c.out && !c.answered) { c.answered = true; state('connecting'); await c.pc.setRemoteDescription({ type:'answer', sdp:d.answer }); }
+  }), fail);
+}
+function endCall(tell = true) {
+  const c = call; if (!c) return; call = null;
+  clearTimeout(c.timer); c.stop?.(); c.pc?.close(); c.stream?.getTracks().forEach(x => x.stop());
+  $('remote').srcObject = $('local').srcObject = null; $('call').hidden = true;
+  if (tell && c.ref) F.updateDoc(c.ref, { status:'ended' }).catch(console.error);
+}
+async function startCall(kind) {
+  if (call) return; const c = call = { out:true }, uid = peer;
+  showCall($('peerName').textContent, 'calling', false);
+  try {
+    if (!await connect(c, kind)) return;
+    await c.pc.setLocalDescription(await c.pc.createOffer()); await gathered(c.pc); if (call !== c) return;
+    const ref = F.doc(F.collection(db, 'calls'));
+    await F.setDoc(ref, { from:me.uid, to:uid, kind, offer:c.pc.localDescription.sdp, status:'ringing', at:F.serverTimestamp() });
+    if (call !== c) return F.updateDoc(ref, { status:'ended' });
+    c.ref = ref; watch(c); c.timer = setTimeout(() => { if (call === c && !c.answered) endCall(); }, 45000);
+  } catch (e) { if (call === c) { endCall(); fail(e); } }
+}
+async function ring(d) {
+  const x = d.data({ serverTimestamps:'estimate' }); if (call || Date.now() - x.at.toMillis() > 120000) return;
+  const c = call = { ref:d.ref, data:x }; watch(c); const p = await person(x.from); if (call !== c) return;
+  showCall(`${p.name} @${p.username} (${t(x.kind === 'video' ? 'video' : 'audio')})`, 'incoming', true); navigator.vibrate?.([400, 200, 400]);
+}
+$('accept').onclick = async () => {
+  const c = call; if (!c) return; $('accept').hidden = true; $('mute').hidden = false; state('connecting');
+  try {
+    if (!await connect(c, c.data.kind)) return;
+    await c.pc.setRemoteDescription({ type:'offer', sdp:c.data.offer }); await c.pc.setLocalDescription(await c.pc.createAnswer()); await gathered(c.pc);
+    if (call === c) await F.updateDoc(c.ref, { answer:c.pc.localDescription.sdp, status:'active' });
+  } catch (e) { if (call === c) { endCall(); fail(e); } }
+};
+$('hang').onclick = () => endCall();
+$('mute').onclick = () => call?.stream?.getAudioTracks().forEach(x => x.enabled = !x.enabled);
+$('audioBtn').onclick = () => startCall('audio'); $('videoBtn').onclick = () => startCall('video');
+
+/* ---------- Menu, language, navigation ---------- */
+const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
+const menu = open => { $('menu').hidden = $('shade').hidden = !open; };
+$('menuBtn').onclick = () => menu(true); $('shade').onclick = () => menu(false); $('meBtn').onclick = () => go('profile');
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(x => x.textContent = t(x.dataset.t));
+  document.querySelectorAll('[data-p]').forEach(x => { x.placeholder = t(x.dataset.p); x.setAttribute('aria-label', x.placeholder); });
+  document.querySelectorAll('[data-a]').forEach(x => x.setAttribute('aria-label', t(x.dataset.a)));
+  const link = ([k, i]) => el('button', { onclick:() => { menu(false); go(k); } }, el('span', { textContent:i + ' ' }), t(k));
+  $('tiles').replaceChildren(...TABS.map(link));
+  $('menu').replaceChildren(...[['home','🏠'], ...TABS, ['profile','👤']].map(link),
+    el('button', { className:'soft', textContent:lang === 'bn' ? '🌐 English' : '🌐 বাংলা', onclick:() => { lang = lang === 'bn' ? 'en' : 'bn'; pref.set('lang', lang); menu(false); applyLang(); } }));
+  paint(); refresh().catch(fail);
+}
+function route() {
+  let [v, arg] = (location.hash.slice(1) || 'home').split('/'); if (!$('v-' + v)) v = 'home';
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'v-' + v);
+  stopChat?.(); stopChat = null; peer = null;
+  if (v === 'quran') startQuran();
+  if (v === 'chat') safe(openChat)(arg);
+}
+addEventListener('hashchange', route);
+applyLang(); route();
 navigator.storage?.persist?.().catch(() => {});
-render().catch(showError);
+initFirebase().then(paint).catch(fail);
 </script>
 </body>
 </html>
