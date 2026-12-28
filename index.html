@@ -1567,6 +1567,94 @@ function muted(uid) { return !!links[uid]?.mute; }
   swap(document.body);
   new MutationObserver(list => list.forEach(x => x.addedNodes.forEach(swap))).observe(document.body, { childList:true, subtree:true });
 }  
+
+ /* ---------- Upload menus ---------- */
+{
+  Object.assign(T, {
+    upMenu:['আপলোড', 'Upload'], upCam:['ক্যামেরা', 'Camera'], upPic:['গ্যালারি থেকে ছবি', 'Photo from gallery'],
+    upFile:['ফাইল / Drive থেকে', 'From Files / Drive'], upSnap:['ছবি তুলুন', 'Take photo'],
+    upHint:['ফাইল যোগ করতে ⋮ চাপুন', 'Tap ⋮ to add files'], upNoCam:['এই ডিভাইসে ক্যামেরা পাওয়া যায়নি।', 'No camera was found on this device.'],
+    upOnlyPic:['শুধু ছবি বেছে নিন।', 'Please choose an image file.']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .updots{width:42px;height:40px;padding:0;font-size:22px;background:#dcebe7;color:#0b4f4a;flex:none}
+    #upBox{width:min(92vw,340px);padding:14px}
+    #upBox button{display:block;width:100%;margin-top:7px;padding:13px;text-align:left;background:#eef3f1;color:#17302d}
+    #upCamBox video{display:block;max-width:100%;max-height:70vh;border-radius:8px;background:#000}
+    .upline{margin-bottom:10px}
+  </style>`);
+  document.body.insertAdjacentHTML('beforeend', `
+    <dialog id="upBox"><span data-t="upMenu"></span><div id="upList"></div></dialog>
+    <dialog id="upCamBox"><video id="upView" autoplay playsinline muted></video><div class="btns">
+      <button id="upSnap" type="button" data-t="upSnap"></button><button id="upStop" type="button" class="del" data-t="close"></button></div></dialog>`);
+  $('upBox').onclick = e => { if (e.target === $('upBox')) $('upBox').close(); };
+
+  function pick(input, accept, capture) {
+    if (accept) input.setAttribute('accept', accept); else input.removeAttribute('accept');
+    if (capture) input.setAttribute('capture', capture); else input.removeAttribute('capture');
+    input.click();
+  }
+
+  /* Computer camera */
+  let stream = null, target = null;
+  $('upStop').onclick = () => $('upCamBox').close();
+  $('upCamBox').onclose = () => { stream?.getTracks().forEach(x => x.stop()); stream = null; $('upView').srcObject = null; };
+  $('upSnap').onclick = safe(async () => {
+    const v = $('upView'); if (!v.videoWidth) return;
+    const c = el('canvas', { width:v.videoWidth, height:v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9)), box = new DataTransfer();
+    box.items.add(new File([blob], `photo-${Date.now()}.jpg`, { type:'image/jpeg' }));
+    $('upCamBox').close(); target.files = box.files; target.dispatchEvent(new Event('change', { bubbles:true }));
+  });
+  async function camera(input, side) {
+    if (matchMedia('(pointer:coarse)').matches) return pick(input, 'image/*', side);
+    try { stream = await navigator.mediaDevices.getUserMedia({ video:true }); }
+    catch (e) { if (e.name === 'NotFoundError') return alert(t('upNoCam')); throw e; }
+    target = input; $('upView').srcObject = stream; $('upCamBox').showModal();
+  }
+
+  function openMenu(input, kind) {
+    const side = input.id === 'myPic' ? 'user' : 'environment', list = [];
+    if (kind !== 'file') list.push(['upCam', '📷', () => camera(input, side)], ['upPic', '🖼️', () => pick(input, 'image/*')]);
+    list.push(['upFile', '📁', () => pick(input, input.id === 'importIn' ? '.json,application/json' : '')], ['close', '✕', () => {}]);
+    $('upList').replaceChildren(...list.map(([key, icon, fn]) => el('button', { type:'button', textContent:`${icon}  ${t(key)}`,
+      onclick:() => { $('upBox').close(); safe(fn)(); } })));
+    $('upBox').showModal();
+  }
+  function dotsFor(input, kind) {
+    const b = el('button', { type:'button', className:'updots', textContent:'⋮', onclick:() => openMenu(input, kind) });
+    b.dataset.a = 'upMenu'; return b;
+  }
+
+  /* Documents and code: ⋮ beside the page title */
+  for (const [section, id, kind] of [['v-doc', 'docIn', 'all'], ['v-code', 'codeIn', 'file']]) {
+    const title = $(section).querySelector('h2'), top = el('div', { className:'row' });
+    title.before(top); title.className = 'grow'; top.append(title, dotsFor($(id), kind));
+    $(id).closest('.card').hidden = true;
+    top.insertAdjacentHTML('afterend', '<p style="margin-top:0"><small data-t="upHint"></small></p>');
+  }
+
+  /* Backup, profile picture, Day: ⋮ beside the label */
+  const notes = [];
+  for (const [id, kind] of [['importIn', 'file'], ['myPic', 'image'], ['dayPic', 'image']]) {
+    const input = $(id); if (!input) continue;
+    const label = input.closest('label'), text = label.querySelector('span'), note = el('small');
+    const line = el('div', { className:'upline' }, el('div', { className:'row' }, text, dotsFor(input, kind)), note, input);
+    text.className = 'grow'; input.hidden = true; label.replaceWith(line);
+    if (kind !== 'image') continue;
+    const draw = () => { note.textContent = input.files[0] ? '✓ ' + input.files[0].name : ''; };
+    notes.push(draw);
+    input.addEventListener('change', e => {
+      if (input.files[0] && !input.files[0].type.startsWith('image/')) { input.value = ''; e.stopImmediatePropagation(); alert(t('upOnlyPic')); }
+      draw();
+    }, true);
+    input.form?.addEventListener('reset', () => setTimeout(draw));
+  }
+  addEventListener('hashchange', () => notes.forEach(f => f()));
+
+  /* Chat attachment */
+  $('clip').onclick = () => openMenu($('msgFile'), 'all');
+} 
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
