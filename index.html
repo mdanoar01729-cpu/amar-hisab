@@ -1301,6 +1301,42 @@ function muted(uid) { return !!links[uid]?.mute; }
   window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.()
     .then(ok => { supported = ok; drawFinger(); }).catch(console.error);
 }
+
+/* ---------- Messenger style ---------- */
+{
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #contactList{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px}
+    #contactList .person{flex:0 0 82px;width:82px;flex-direction:column;gap:5px;margin:0;padding:6px 2px;background:none;text-align:center;font-size:13px}
+    #contactList .person img{width:60px;height:60px}
+    #contactList .person .grow{flex:none;width:100%}
+    #contactList .person b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #contactList .person br,#contactList .person small{display:none}
+    #searchBtn{width:44px;height:44px;padding:0;border-radius:50%;font-size:19px}
+  </style>`);
+
+  const title = $('v-message').querySelector('h2'), top = el('div', { className:'row' });
+  const icon = el('button', { type:'button', id:'searchBtn', className:'soft', textContent:'🔍', hidden:true });
+  icon.dataset.a = 'search';
+  title.before(top); title.className = 'grow'; top.append(title, icon);
+
+  function showSearch(on) {
+    $('userForm').hidden = !on;
+    icon.textContent = on ? '✕' : '🔍';
+    if (on) $('userFind').focus();
+    else { $('userFind').value = ''; $('userList').replaceChildren(); }
+  }
+  icon.onclick = () => showSearch($('userForm').hidden);
+  showSearch(false);
+  addEventListener('hashchange', () => { if (location.hash !== '#message') showSearch(false); });
+
+  if ($('contactList')) {
+    const heading = $('contactList').previousElementSibling, chatHeading = $('chatList').previousElementSibling;
+    chatHeading.before(heading, $('contactList'));
+  }
+
+  const paintM = paint;
+  paint = () => { paintM(); icon.hidden = !prof; };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
