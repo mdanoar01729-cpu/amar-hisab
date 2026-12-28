@@ -1238,6 +1238,69 @@ function muted(uid) { return !!links[uid]?.mute; }
   });
   try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => openPip().catch(console.error)); } catch {}
 }
+
+/* ---------- Unlock once, fingerprint ---------- */
+{
+  Object.assign(T, {
+    fingerOn:['ফিঙ্গারপ্রিন্ট চালু করুন', 'Turn on fingerprint'], fingerOff:['ফিঙ্গারপ্রিন্ট বন্ধ করুন', 'Turn off fingerprint'],
+    fingerUse:['ফিঙ্গারপ্রিন্ট দিয়ে খুলুন', 'Unlock with fingerprint'],
+    fingerNo:['ফিঙ্গারপ্রিন্ট মেলেনি বা বাতিল হয়েছে। আবার চেষ্টা করুন বা PIN দিন।', 'Fingerprint failed or was cancelled. Try again or enter your PIN.']
+  });
+  $('pinBtn').insertAdjacentHTML('afterend', '<button id="fingerBtn" type="button" class="soft" hidden></button>');
+  $('lockForm').insertAdjacentHTML('beforeend', '<div class="btns"><button id="fingerUse" type="button" style="width:100%" hidden>👆 <span data-t="fingerUse"></span></button></div>');
+
+  let memory = false, supported = false;
+  const isOpen = () => { try { return memory || sessionStorage.getItem('unlocked') === '1'; } catch { return memory; } };
+  const setOpen = () => { memory = true; try { sessionStorage.setItem('unlocked', '1'); } catch {} };
+  function unlock() {
+    setOpen(); $('lock').hidden = true;
+    document.querySelectorAll('header, main, #menu').forEach(x => x.inert = false);
+  }
+  function drawFinger() {
+    const on = !!pref.get('finger');
+    $('fingerBtn').hidden = !supported || !pref.get('pin');
+    $('fingerBtn').textContent = '👆 ' + t(on ? 'fingerOff' : 'fingerOn');
+    $('fingerUse').hidden = !on || !$('lockCancel').hidden;
+  }
+  function check() {
+    if ($('lock').hidden) setOpen();
+    else if ($('lockCancel').hidden && isOpen()) unlock();
+    drawFinger();
+  }
+  new MutationObserver(check).observe($('lock'), { attributes:true, attributeFilter:['hidden'] });
+  check();
+
+  const random = n => crypto.getRandomValues(new Uint8Array(n));
+  const toText = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const toBytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  $('fingerBtn').onclick = safe(async () => {
+    if (pref.get('finger')) { pref.set('finger', ''); return drawFinger(); }
+    try {
+      const key = await navigator.credentials.create({ publicKey:{
+        challenge:random(32), rp:{ name:'Daily Life' },
+        user:{ id:random(16), name:prof?.username || 'Daily Life', displayName:prof?.name || 'Daily Life' },
+        pubKeyCredParams:[{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+        authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'discouraged' },
+        timeout:60000
+      } });
+      pref.set('finger', toText(key.rawId)); drawFinger(); alert(t('saved'));
+    } catch (e) { if (e.name === 'NotAllowedError') alert(t('fingerNo')); else throw e; }
+  });
+  $('fingerUse').onclick = async () => {
+    try {
+      await navigator.credentials.get({ publicKey:{
+        challenge:random(32), userVerification:'required', timeout:60000,
+        allowCredentials:[{ type:'public-key', id:toBytes(pref.get('finger')), transports:['internal'] }]
+      } });
+      unlock();
+    } catch (e) { console.error(e); $('lockMsg').textContent = t('fingerNo'); }
+  };
+
+  const paintF = paint;
+  paint = () => { paintF(); drawFinger(); };
+  window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.()
+    .then(ok => { supported = ok; drawFinger(); }).catch(console.error);
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
