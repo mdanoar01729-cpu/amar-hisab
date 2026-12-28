@@ -1939,6 +1939,29 @@ if ($('contactList')) {
   addEventListener('hashchange', () => show(false));
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('conPanel').hidden) show(false); });
 }
+
+  /* ---------- Install button ---------- */
+{
+  Object.assign(T, {
+    install:['অ্যাপ ইনস্টল করুন', 'Install app'], installed:['অ্যাপ ইনস্টল করা আছে', 'App is installed'],
+    installHelp:['ফোনের Chrome-এ এই পেজ খুলে ৩০ সেকেন্ড ব্যবহার করুন, তারপর আবার চাপুন। অথবা Chrome-এর ⋮ মেনু থেকে Add to Home screen চাপুন।', 'Open this page in Chrome on your phone, use it for 30 seconds, then try again. Or choose Add to Home screen from the Chrome ⋮ menu.']
+  });
+  $('loginBox').insertAdjacentHTML('afterend', '<div class="card" id="installCard"><button id="installBtn" type="button" style="width:100%"></button></div>');
+  let offer = null, done = matchMedia('(display-mode: standalone)').matches;
+  const draw = () => {
+    $('installBtn').textContent = (done ? '✓ ' : '⬇️ ') + t(done ? 'installed' : 'install');
+    $('installBtn').disabled = done;
+  };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; done = false; draw(); });
+  addEventListener('appinstalled', () => { offer = null; done = true; draw(); });
+  $('installBtn').onclick = safe(async () => {
+    if (!offer) return alert(t('installHelp'));
+    const x = offer; offer = null; await x.prompt(); await x.userChoice;
+  });
+  const paintI = paint;
+  paint = () => { paintI(); draw(); };
+  draw();
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
