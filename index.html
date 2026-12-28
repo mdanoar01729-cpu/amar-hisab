@@ -56,6 +56,11 @@ pre{background:#10201d;color:#e3f1ee;padding:12px;border-radius:8px;overflow:aut
 #local{position:absolute;right:26px;top:26px;width:105px;border-radius:10px}
 @media(prefers-reduced-motion:reduce){#slide img{transition:none}}
 </style>
+  <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+</script>
 </head>
 <body>
 <header>
