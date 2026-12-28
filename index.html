@@ -1218,6 +1218,26 @@ function muted(uid) { return !!links[uid]?.mute; }
     } catch (err) { $('userList').replaceChildren(); throw err; }
   });
 }
+
+/* ---------- Picture in picture ---------- */
+{
+  T.pip = ['ভাসমান উইন্ডো', 'Floating window'];
+  $('mute').insertAdjacentHTML('afterend', '<button id="pipBtn" type="button" class="soft" data-t="pip" hidden></button>');
+  const video = $('remote');
+  const usable = () => document.pictureInPictureEnabled && video.videoWidth > 0;
+  const update = () => { $('pipBtn').hidden = !usable(); };
+  const openPip = async () => { if (usable() && !document.pictureInPictureElement) await video.requestPictureInPicture(); };
+  video.addEventListener('loadedmetadata', update);
+  video.addEventListener('resize', update);
+  video.addEventListener('emptied', () => {
+    $('pipBtn').hidden = true;
+    if (document.pictureInPictureElement) document.exitPictureInPicture().catch(console.error);
+  });
+  $('pipBtn').onclick = safe(async () => {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await openPip();
+  });
+  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => openPip().catch(console.error)); } catch {}
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
