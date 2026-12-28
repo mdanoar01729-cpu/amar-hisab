@@ -2491,6 +2491,183 @@ if ($('alForm')) {
   ring = async d => { if (now >= 0) stop(); return ring1(d); };
   applyLang = () => { applyQ(); draw(); };
 }
+
+/* ---------- Hold a chat for options ---------- */
+{
+  Object.assign(T, {
+    hView:['কন্টাক্ট দেখুন', 'View contact'], hUnread:['আনরিড করুন', 'Mark as unread'], hRead:['রিড করুন', 'Mark as read'], hSelect:['সিলেক্ট করুন', 'Select'], hAll:['সব সিলেক্ট করুন', 'Select all'],
+    hLock:['চ্যাট লক করুন', 'Lock chat'], hUnlock:['চ্যাটের লক তুলুন', 'Unlock chat'], hFav:['ফেভারিটে রাখুন', 'Add to favorites'], hUnfav:['ফেভারিট থেকে সরান', 'Remove from favorites'],
+    hList:['লিস্টে যোগ করুন', 'Add to list'], hNewList:['নতুন লিস্ট', 'New list'], hListName:['লিস্টের নাম লিখুন, যেমন পরিবার', 'List name, for example Family'],
+    hDelete:['চ্যাট মুছুন', 'Delete chat'], hDelAsk:['শুধু আপনার দিক থেকে মুছে যাবে। মুছবেন?', 'This deletes it for you only. Delete?'], hBlock:['ব্লক', 'Block'], hUnblock:['আনব্লক', 'Unblock'],
+    hNeedPin:['আগে প্রোফাইল থেকে PIN চালু করুন।', 'Turn on a PIN in your profile first.'], hLocked:['লক করা চ্যাট', 'Locked chat'], hPin:['চ্যাট খুলতে PIN দিন', 'Enter your PIN to open this chat'], hWrong:['PIN মেলেনি', 'PIN does not match'], hWait:['৩০ সেকেন্ড পরে চেষ্টা করুন', 'Try again in 30 seconds'],
+    hFinger:['ফিঙ্গারপ্রিন্ট', 'Fingerprint'], hOpen:['খুলুন', 'Open'], hEvery:['সব', 'All'], hUnreads:['আনরিড', 'Unread'], hFavs:['ফেভারিট', 'Favorites'], hPicked:['টি সিলেক্ট', 'selected']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #chatList .person{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+    #chatList .person.picked{background:#cfe9e2}html.dark #chatList .person.picked{background:#1f4a42}
+    .cside{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+    .cdot{width:12px;height:12px;border-radius:50%;background:#16a34a}
+    #chips{display:flex;gap:7px;overflow-x:auto;padding:4px 0 10px}#chips button{flex:none;padding:7px 14px;border-radius:18px;font-size:14px}
+    #selBar{position:sticky;top:70px;z-index:3;display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:10px;margin-bottom:8px;border-radius:12px;background:#0b4f4a;color:#fff}
+    #selBar button{padding:7px 11px;font-size:14px}
+    #holdBox{width:min(92vw,350px);padding:14px}#holdHead{text-align:center;overflow-wrap:anywhere}#holdHead img{width:90px;height:90px;margin:0 auto 8px}
+    #holdItems button{display:block;width:100%;margin-top:6px;padding:12px;text-align:left;background:#eef3f1;color:#17302d}#holdItems button.del{background:#fde4e1;color:#96271b}
+    html.dark #holdItems button{background:#22322f;color:#e6efed}html.dark #holdItems button.del{background:#4a211d;color:#ffc9c1}
+    #gate{width:min(92vw,340px);padding:18px}</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="holdBox"><div id="holdHead"></div><div id="holdItems"></div></dialog>
+    <dialog id="gate"><form id="gateForm"><p data-t="hPin"></p><input id="gatePin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN" required><p id="gateMsg" role="alert"></p>
+      <div class="btns"><button data-t="hOpen"></button><button id="gateFinger" type="button" class="soft" data-t="hFinger"></button><button id="gateNo" type="button" class="del" data-t="cancel"></button></div></form></dialog>`);
+  $('chatList').insertAdjacentHTML('beforebegin', '<div id="chips"></div><div id="selBar" hidden></div>');
+
+  let shown = [], turn = 0, filter = 'all', selecting = false, okFor = null;
+  const picks = new Set();
+  const other = c => c.members.find(x => x !== me.uid), chatOf = uid => chats.find(c => c.members.includes(uid));
+  const read = (k, empty) => { try { return JSON.parse(pref.get(k + '_' + me?.uid)) ?? empty; } catch { return empty; } };
+  const write = (k, v) => pref.set(k + '_' + me.uid, JSON.stringify(v));
+  const isLocked = uid => read('lockedChats', []).includes(uid);
+  const setLink = (uid, data) => F.setDoc(F.doc(db, 'users', me.uid, 'private', 'people'), { [uid]:data }, { merge:true });
+  const isUnread = (uid, seen = read('seen', {})) => (chatOf(uid)?.at.toMillis() || 0) > (seen[uid] || 0);
+  function mark(uids, isRead) {
+    const seen = read('seen', {});
+    for (const uid of uids) { const c = chatOf(uid); if (c) seen[uid] = c.at.toMillis() - (isRead ? 0 : 1); }
+    write('seen', seen); safe(drawList)();
+  }
+
+  /* Small menu box */
+  function menuBox(head, options) {
+    $('holdHead').replaceChildren(...head);
+    $('holdItems').replaceChildren(...[...options, [t('close'), '✕', () => {}]].map(([text, icon, fn, danger]) =>
+      el('button', { type:'button', className:danger ? 'del' : '', textContent:icon + '  ' + text, onclick:() => { $('holdBox').close(); safe(fn)(); } })));
+    if (!$('holdBox').open) $('holdBox').showModal();
+  }
+  $('holdBox').onclick = e => { if (e.target === $('holdBox')) $('holdBox').close(); };
+  const card = p => [el('img', { className:'face', src:face(p), alt:'' }), el('div', { textContent:p.name }), el('small', { textContent:'@' + p.username })];
+
+  function listMenu(uid) {
+    const mine = links[uid]?.lists || [], names = [...new Set(Object.values(links).flatMap(x => x.lists || []))].sort();
+    const change = (name, on) => setLink(uid, { lists:on ? F.arrayUnion(name) : F.arrayRemove(name) });
+    menuBox([el('div', { textContent:t('hList') })], [...names.map(n => [n, mine.includes(n) ? '✓' : '○', () => change(n, !mine.includes(n))]),
+      [t('hNewList'), '+', async () => { const n = prompt(t('hListName'))?.trim().slice(0, 25); if (n) await change(n, true); }]]);
+  }
+  async function removeChats(uids) {
+    if (!uids.length || !confirm(t('hDelAsk'))) return;
+    for (const uid of uids) await setLink(uid, { cleared:F.serverTimestamp() });
+    endSelect();
+  }
+  async function toggleLock(uid) {
+    if (!pref.get('pin')) return alert(t('hNeedPin'));
+    const on = !isLocked(uid); if (!on && !await verify()) return;
+    write('lockedChats', on ? [...read('lockedChats', []), uid] : read('lockedChats', []).filter(x => x !== uid)); await drawList();
+  }
+  async function hold(uid) {
+    if (selecting) return;
+    const p = await person(uid), x = links[uid] || {}, un = isUnread(uid), stop = blocked.has(uid), lock = isLocked(uid);
+    menuBox(card(p), [
+      [t('hView'), '👤', () => menuBox([...card(p), el('p', { textContent:p.bio || '' })], [[t('message'), '💬', () => go('chat/' + uid)]])],
+      [t(un ? 'hRead' : 'hUnread'), '💬', () => mark([uid], un)],
+      [t('hSelect'), '✅', () => { selecting = true; picks.add(uid); return drawList(); }],
+      [t('hAll'), '✅', () => { selecting = true; shown.forEach(u => picks.add(u)); return drawList(); }],
+      [t(lock ? 'hUnlock' : 'hLock'), '🔒', () => toggleLock(uid)],
+      [t(x.fav ? 'hUnfav' : 'hFav'), '⭐', () => setLink(uid, x.fav ? { fav:false } : { fav:true, added:true })],
+      [t('hList'), '📁', () => listMenu(uid)],
+      [t(stop ? 'hUnblock' : 'hBlock'), '🚫', () => setBlock(uid, !stop), !stop],
+      [t('hDelete'), '🗑️', () => removeChats([uid]), true]
+    ]);
+  }
+
+  /* Selection bar */
+  function endSelect() { selecting = false; picks.clear(); safe(drawList)(); }
+  function drawBar() {
+    $('selBar').hidden = !selecting; if (!selecting) return;
+    const b = (key, fn, c = 'soft') => btn(key, fn, c), ids = () => [...picks];
+    $('selBar').replaceChildren(el('span', { className:'grow', textContent:`${picks.size} ${t('hPicked')}` }), b('hAll', () => { shown.forEach(u => picks.add(u)); return drawList(); }),
+      b('hRead', () => { mark(ids(), true); endSelect(); }), b('hUnread', () => { mark(ids(), false); endSelect(); }),
+      b('hFav', async () => { for (const u of ids()) await setLink(u, { fav:true, added:true }); endSelect(); }), b('hDelete', () => removeChats(ids()), 'del'), b('cancel', endSelect));
+  }
+
+  /* Chat list */
+  function when(ms) {
+    const d = new Date(ms), l = lang === 'bn' ? 'bn-BD' : 'en-US';
+    return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(l, { hour:'numeric', minute:'2-digit' }) : d.toLocaleDateString(l, { day:'numeric', month:'short' });
+  }
+  async function drawList() {
+    const my = ++turn;
+    if (!me || !prof) { $('chips').replaceChildren(); selecting = false; picks.clear(); drawBar(); return; }
+    const saved = read('seen', null), seen = saved || {}, star = uid => links[uid]?.fav ? 0 : 1;
+    let all = chats.filter(c => c.at.toMillis() > (links[other(c)]?.cleared?.toMillis() || 0)).map(c => ({ uid:other(c), at:c.at.toMillis(), last:c.last }));
+    for (const c of all) if ((!saved && !(c.uid in seen)) || (peer === c.uid && !document.hidden)) seen[c.uid] = c.at;
+    if (all.length) write('seen', seen);
+    all.sort((a, b) => star(a.uid) - star(b.uid) || b.at - a.at);
+    const names = [...new Set(Object.values(links).flatMap(x => x.lists || []))].sort();
+    if (filter.startsWith('list:') && !names.includes(filter.slice(5))) filter = 'all';
+    $('chips').replaceChildren(...[['all', t('hEvery')], ['unread', t('hUnreads')], ['fav', t('hFavs')], ...names.map(n => ['list:' + n, n])].map(([k, text]) =>
+      el('button', { type:'button', className:k === filter ? '' : 'soft', textContent:text, onclick:() => { filter = k; safe(drawList)(); } })));
+    all = all.filter(c => filter === 'all' || (filter === 'unread' ? c.at > (seen[c.uid] || 0) : filter === 'fav' ? links[c.uid]?.fav : links[c.uid]?.lists?.includes(filter.slice(5))));
+    const people = await Promise.all(all.map(c => person(c.uid))); if (my !== turn) return;
+    shown = all.map(c => c.uid); [...picks].forEach(u => { if (!shown.includes(u)) picks.delete(u); });
+    $('chatList').replaceChildren(...(all.length ? all.map((c, i) => {
+      const p = people[i], lock = isLocked(c.uid), un = c.at > (seen[c.uid] || 0);
+      const b = el('button', { type:'button', className:'person' + (picks.has(c.uid) ? ' picked' : '') }, el('img', { className:'face', src:face(p), alt:'', draggable:false }),
+        el('span', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:lock ? '🔒 ' + t('hLocked') : c.last })),
+        el('span', { className:'cside' }, el('small', { textContent:when(c.at) }), el('span', {}, (links[c.uid]?.fav ? '⭐' : '') + (links[c.uid]?.mute ? '🔕' : '')), ...(un ? [el('span', { className:'cdot', role:'img', ariaLabel:t('hUnreads') })] : [])));
+      let timer, held = false, x = 0, y = 0;
+      const open = () => { if (held) return; held = true; navigator.vibrate?.(30); safe(hold)(c.uid); };
+      b.onpointerdown = e => { held = false; x = e.clientX; y = e.clientY; if (e.button === 0) timer = setTimeout(open, 500); };
+      b.onpointermove = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(timer); };
+      b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(timer);
+      b.oncontextmenu = e => { e.preventDefault(); clearTimeout(timer); open(); };
+      b.onclick = () => {
+        if (held) { held = false; return; }
+        if (!selecting) return go('chat/' + c.uid);
+        if (!picks.delete(c.uid)) picks.add(c.uid); safe(drawList)();
+      };
+      return b;
+    }) : ['—']));
+    drawBar();
+  }
+
+  /* Locked chats */
+  async function pinOk(pin) {
+    const p = JSON.parse(pref.get('pin')), enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt:enc.encode(p.salt), iterations:200000 }, key, 256);
+    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === p.hash;
+  }
+  function verify() {
+    if (!pref.get('pin')) return Promise.resolve(true);
+    return new Promise(done => {
+      let result = false; const end = ok => { result = ok; $('gate').close(); };
+      $('gatePin').value = ''; $('gateMsg').textContent = ''; $('gateFinger').hidden = !pref.get('finger');
+      $('gate').onclose = () => done(result); $('gateNo').onclick = () => end(false);
+      $('gateForm').onsubmit = safe(async e => {
+        e.preventDefault(); if (Date.now() < Number(pref.get('pinWait'))) { $('gateMsg').textContent = t('hWait'); return; }
+        const good = await pinOk($('gatePin').value); $('gatePin').value = '';
+        if (good) { pref.set('pinBad', '0'); return end(true); }
+        const bad = Number(pref.get('pinBad')) + 1; pref.set('pinBad', String(bad % 5));
+        if (bad >= 5) pref.set('pinWait', String(Date.now() + 30000)); $('gateMsg').textContent = t(bad >= 5 ? 'hWait' : 'hWrong');
+      });
+      $('gateFinger').onclick = async () => {
+        try {
+          const id = Uint8Array.from(atob(pref.get('finger')), c => c.charCodeAt(0));
+          await navigator.credentials.get({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(32)), userVerification:'required', timeout:60000, allowCredentials:[{ type:'public-key', id, transports:['internal'] }] } });
+          end(true);
+        } catch (e) { console.error(e); }
+      };
+      $('gate').showModal();
+    });
+  }
+  const openH = openChat, routeP = route, chatsH = paintChats, mutedH = muted;
+  openChat = async uid => {
+    if (prof && isLocked(uid) && okFor !== uid) {
+      $('msgs').replaceChildren(); $('peerName').textContent = ''; $('peerFace').src = NOFACE; $('peerHigh') && ($('peerHigh').hidden = true);
+      if (!await verify()) { if (location.hash === '#chat/' + uid) go('message'); return; }
+      if (location.hash !== '#chat/' + uid) return; okFor = uid;
+    }
+    const r = openH(uid); if (prof) mark([uid], true); return r;
+  };
+  route = () => { if (location.hash !== '#chat/' + okFor) okFor = null; if (location.hash !== '#message') { $('holdBox').close(); selecting = false; picks.clear(); } routeP(); if (location.hash === '#message') safe(drawList)(); };
+  paintChats = async () => { await chatsH(); await drawList(); };
+  muted = uid => mutedH(uid) || isLocked(uid);
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
