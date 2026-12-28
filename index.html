@@ -1962,6 +1962,85 @@ if ($('contactList')) {
   paint = () => { paintI(); draw(); };
   draw();
 }
+
+  /* ---------- Money summary and details ---------- */
+{
+  Object.assign(T, {
+    ledger:['বিবরণ', 'Details'], newEntry:['নতুন হিসাব', 'New entry'], haveNow:['এখন আছে', 'Balance now'],
+    todayIn:['আজকের আয়', 'Income today'], todayOut:['আজকের খরচ', 'Spent today'], allKinds:['সব', 'All'], noEntry:['কোনো হিসাব নেই', 'No entries']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #sumCard{text-align:center;padding:26px 14px}
+    #sumNow{font-size:40px;line-height:1.2;overflow-wrap:anywhere}
+    #sumToday{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    #sumToday .card{text-align:center;margin:0}
+    #sumToday span{display:block;font-size:23px;overflow-wrap:anywhere}
+    .moneyin{color:#13713f}.moneyout{color:#a93226}
+    #addEntry{width:44px;height:44px;padding:0;border-radius:50%;font-size:26px;line-height:1}
+    #taskBox{width:min(94vw,440px)}#taskBox .card{padding:4px;margin:0}
+    .dayhead{display:flex;flex-wrap:wrap;gap:4px 12px;margin:16px 2px 6px}
+  </style>`);
+
+  /* Summary page */
+  const title = $('v-task').querySelector('h2'), top = el('div', { className:'row' });
+  title.before(top); title.className = 'grow';
+  top.insertAdjacentHTML('beforeend', '<button id="openLedger" type="button" class="soft" data-t="ledger"></button><button id="addEntry" type="button" data-a="newEntry">+</button>');
+  top.prepend(title); top.style.marginBottom = '12px';
+  $('total').hidden = true; $('taskList').hidden = true;
+  $('total').insertAdjacentHTML('beforebegin', `<div class="card" id="sumCard"><small data-t="haveNow"></small><div id="sumNow"></div></div>
+    <div id="sumToday"><div class="card"><small data-t="todayIn"></small><span id="sumIn" class="moneyin"></span></div>
+    <div class="card"><small data-t="todayOut"></small><span id="sumOut" class="moneyout"></span></div></div>`);
+
+  /* New entry box */
+  document.body.insertAdjacentHTML('beforeend', '<dialog id="taskBox"><div class="row"><h2 class="grow" data-t="newEntry"></h2><button id="taskClose" type="button" class="soft" data-a="close">✕</button></div></dialog>');
+  $('taskBox').append($('taskForm'));
+  $('taskClose').onclick = () => $('taskBox').close();
+  $('addEntry').onclick = () => { $('kind').value = 'out'; $('kind').onchange(); $('taskBox').showModal(); $('title').focus(); };
+  $('taskForm').addEventListener('submit', () => setTimeout(() => $('taskBox').close()));
+
+  /* Details page */
+  document.querySelector('main').insertAdjacentHTML('beforeend', `<section id="v-ledger" hidden><h2 data-t="ledger"></h2>
+    <select id="ledgerKind" data-a="kind"><option value="all" data-t="allKinds"></option><option value="in" data-t="income"></option><option value="out" data-t="cost"></option><option value="none" data-t="only"></option></select>
+    <div id="ledgerList"></div></section>`);
+  $('openLedger').onclick = () => go('ledger');
+  document.querySelector('[data-a="back"]')?.addEventListener('click', e => {
+    if (location.hash === '#ledger') { e.stopImmediatePropagation(); go('task'); }
+  }, true);
+
+  const locale = () => lang === 'bn' ? 'bn-BD' : 'en-US';
+  const taka = n => (n < 0 ? '-' : '') + '৳' + Math.abs(n).toLocaleString(locale(), { maximumFractionDigits:2 });
+  const sum = (list, kind) => list.filter(x => x.kind === kind).reduce((n, x) => n + x.amount, 0);
+  function drawMoney() {
+    const all = items.filter(x => x.type === 'task'), now = all.filter(x => x.date === today());
+    $('sumNow').textContent = taka(sum(all, 'in') - sum(all, 'out'));
+    $('sumIn').textContent = taka(sum(now, 'in')); $('sumOut').textContent = taka(sum(now, 'out'));
+
+    const kind = $('ledgerKind').value, days = new Map();
+    for (const x of all.filter(x => kind === 'all' || x.kind === kind).sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created))
+      days.set(x.date, [...(days.get(x.date) || []), x]);
+    const out = [];
+    for (const [date, list] of days) {
+      const head = el('div', { className:'dayhead' }, el('span', { className:'grow', textContent:new Date(date + 'T00:00').toLocaleDateString(locale(), { day:'numeric', month:'long', year:'numeric' }) }));
+      if (sum(list, 'in')) head.append(el('small', { className:'moneyin', textContent:'+' + taka(sum(list, 'in')) }));
+      if (sum(list, 'out')) head.append(el('small', { className:'moneyout', textContent:'-' + taka(sum(list, 'out')) }));
+      out.push(head);
+      for (const x of list) {
+        const c = el('input', { type:'checkbox', checked:x.done, onchange:safe(async () => { await save({ ...x, done:c.checked }); await refresh(); }) });
+        c.setAttribute('aria-label', x.title);
+        const row = el('div', { className:'card row' });
+        if (x.kind === 'none') row.append(c);
+        row.append(el('div', { className:'grow' + (x.kind === 'none' && x.done ? ' done' : ''), textContent:x.title }));
+        if (x.kind !== 'none') row.append(el('span', { className:x.kind === 'in' ? 'moneyin' : 'moneyout', textContent:(x.kind === 'in' ? '+' : '-') + taka(x.amount) }));
+        row.append(delBtn(x)); out.push(row);
+      }
+    }
+    $('ledgerList').replaceChildren(...(out.length ? out : [t('noEntry')]));
+  }
+  $('ledgerKind').onchange = drawMoney;
+  new MutationObserver(drawMoney).observe($('total'), { childList:true });
+  setInterval(() => { if (!document.hidden) drawMoney(); }, 60000);
+  drawMoney();
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
