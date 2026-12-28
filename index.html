@@ -2091,6 +2091,80 @@ if ($('contactList')) {
   applyLang = () => { applyDark(); buttons.forEach(label); $('menu').append(inMenu); };
   setDark(pref.get('theme') === 'dark');
 }
+
+/* ---------- AI chat, search only on home ---------- */
+{
+  const AI_SITE_KEY = "";                 /* reCAPTCHA key ekhane */
+  const AI_MODEL = "gemini-4-hydrogen";
+
+  /* Search bar only on home and its results */
+  const routeS = route;
+  route = () => {
+    routeS();
+    const v = (location.hash.slice(1) || 'home').split('/')[0], on = v === 'home' || v === 'search';
+    $('find').hidden = !on; if (!on) $('find').value = '';
+  };
+
+  Object.assign(T, {
+    ai:['AI-এর সাথে কথা বলুন', 'Chat with AI'], aiAsk:['AI-কে কিছু জিজ্ঞেস করুন', 'Ask AI something'], aiClear:['চ্যাট মুছুন', 'Clear chat'],
+    aiHello:['আসসালামু আলাইকুম! কী জানতে চান?', 'Hello! What would you like to know?'], aiWait:['ভাবছে...', 'Thinking...'],
+    aiNote:['AI ভুল করতে পারে। লেখা Google-এর কাছে যায়, তাই পাসওয়ার্ড বা ব্যক্তিগত তথ্য দেবেন না।', 'AI can make mistakes. What you write is sent to Google, so do not share passwords or private information.'],
+    aiSetup:['AI চালু করতে আগে reCAPTCHA key বসাতে হবে।', 'Add the reCAPTCHA key to turn on AI.'], aiFail:['AI উত্তর দিতে পারেনি। একটু পরে আবার চেষ্টা করুন।', 'AI could not answer. Please try again shortly.']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #aiBtn{position:fixed;right:88px;bottom:22px;z-index:6;width:58px;height:58px;padding:0;border-radius:50%;font-size:19px;background:#6d4bc3;color:#fff;box-shadow:0 4px 16px #0004}
+    #aiMsgs{height:56vh;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:8px 4px}
+    #aiForm{display:flex;gap:8px;margin-top:10px}#aiForm input{margin:0;border-radius:22px;padding:11px 16px}#aiForm button{border-radius:22px}</style>`);
+  $('msgBox').insertAdjacentHTML('beforeend', '<button id="aiBtn" type="button" data-a="ai">AI</button>');
+  document.querySelector('main').insertAdjacentHTML('beforeend', `<section id="v-ai" hidden><div class="row"><h2 class="grow" data-t="ai"></h2><button id="aiClear" type="button" class="soft" data-t="aiClear"></button></div>
+    <small data-t="aiNote"></small><div id="aiMsgs" aria-live="polite"></div>
+    <form id="aiForm"><input id="aiText" data-p="aiAsk" maxlength="4000" autocomplete="off" required><button id="aiSend" data-t="send"></button></form></section>`);
+  $('aiBtn').onclick = () => go('ai');
+  document.querySelector('[data-a="back"]')?.addEventListener('click', e => {
+    if (location.hash === '#ai') { e.stopImmediatePropagation(); go('message'); }
+  }, true);
+
+  let log = [], owner = null, busy = false, model = null;
+  const store = () => 'aiChat_' + (me?.uid || '');
+  function loadLog() {
+    owner = me?.uid || null; log = [];
+    if (owner) try { log = JSON.parse(pref.get(store()) || '[]'); } catch {}
+  }
+  function drawAi(waiting) {
+    const bubble = (text, mine) => el('div', { className:'msg' + (mine ? ' mine' : ''), textContent:text });
+    $('aiMsgs').replaceChildren(...(log.length ? log.map(m => bubble(m.text, m.role === 'user')) : [bubble(t('aiHello'))]), ...(waiting ? [bubble(waiting, true), bubble(t('aiWait'))] : []));
+    $('aiMsgs').scrollTop = $('aiMsgs').scrollHeight;
+  }
+  async function getModel() {
+    if (model) return model;
+    const base = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-';
+    const [a, c, g] = await Promise.all(['app', 'app-check', 'ai'].map(n => import(base + n + '.js')));
+    const app = a.getApps().find(x => x.name === 'ai') || a.initializeApp(FIREBASE, 'ai');
+    c.initializeAppCheck(app, { provider:new c.ReCaptchaEnterpriseProvider(AI_SITE_KEY), isTokenAutoRefreshEnabled:true });
+    model = g.getGenerativeModel(g.getAI(app, { backend:new g.GoogleAIBackend() }), {
+      model:AI_MODEL,
+      systemInstruction:'You are a friendly helper inside the Daily Life app. Reply in the language and script style the person uses, including Bangla and Banglish. Keep answers short and clear, in plain text without markdown. Say so when you are unsure. For religious rulings, health, legal or money decisions, suggest asking a qualified person. Never invent Quran verses or hadith.'
+    });
+    return model;
+  }
+  $('aiForm').onsubmit = async e => {
+    e.preventDefault(); const text = $('aiText').value.trim(); if (!text || busy) return;
+    if (!me) return alert(t('loginHelp')); if (!AI_SITE_KEY) return alert(t('aiSetup'));
+    if (owner !== me.uid) loadLog();
+    const uid = me.uid; busy = true; $('aiSend').disabled = true; $('aiText').value = ''; drawAi(text);
+    try {
+      const chat = (await getModel()).startChat({ history:log.slice(-20).map(m => ({ role:m.role, parts:[{ text:m.text }] })) });
+      const answer = (await chat.sendMessage(text)).response.text().trim();
+      if (!answer) throw new Error('empty answer');
+      if (me?.uid === uid) { log = [...log, { role:'user', text }, { role:'model', text:answer }].slice(-60); pref.set(store(), JSON.stringify(log)); }
+      drawAi();
+    } catch (err) { console.error(err); drawAi(); $('aiText').value = text; alert(t('aiFail') + '\n\n' + (err.code || err.message || '')); }
+    busy = false; $('aiSend').disabled = false; $('aiText').focus();
+  };
+  $('aiClear').onclick = () => { if (busy || !confirm(t('sure'))) return; log = []; pref.set(store(), '[]'); drawAi(); };
+  const paintAi = paint;
+  paint = () => { paintAi(); if (owner !== (me?.uid || null)) loadLog(); if (!busy) drawAi(); };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
