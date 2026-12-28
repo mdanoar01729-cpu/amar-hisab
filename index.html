@@ -2165,6 +2165,57 @@ if ($('contactList')) {
   const paintAi = paint;
   paint = () => { paintAi(); if (owner !== (me?.uid || null)) loadLog(); if (!busy) drawAi(); };
 }
+
+/* ---------- Chat fits above keyboard ---------- */
+{
+  document.querySelector('meta[name="viewport"]').content = 'width=device-width, initial-scale=1, interactive-widget=resizes-content';
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    html.chatting,html.chatting body{overflow:hidden;overscroll-behavior:none}
+    html.chatting #find{display:none}
+    html.chatting header{position:fixed;left:0;right:0;top:var(--vtop,0px);padding-bottom:10px}
+    html.chatting #v-chat,html.chatting #v-ai{position:fixed;left:0;right:0;top:var(--ctop,64px);height:var(--cheight,80vh);max-width:760px;margin:auto;padding:8px 12px;display:flex;flex-direction:column}
+    html.chatting #v-chat>*,html.chatting #v-ai>*{flex:none}
+    html.chatting #v-chat>.card{padding:8px 10px;margin-bottom:4px}
+    html.chatting #msgs,html.chatting #aiMsgs{flex:1 1 0;height:auto;min-height:0;overscroll-behavior:contain}
+    #msgs::before,#aiMsgs::before{content:"";margin-top:auto}
+    #msgs>.msg,#aiMsgs>.msg{flex:none}
+    html.chatting #sendForm,html.chatting #aiForm{margin-top:6px}
+    #msgText,#aiText{min-width:0}
+    #msgText:focus-visible,#aiText:focus-visible{outline:2px solid #0f9d8f;outline-offset:0}
+  </style>`);
+
+  const root = document.documentElement, header = document.querySelector('header'), view = window.visualViewport;
+  const isChat = () => /^#(chat\/|ai$)/.test(location.hash);
+  const boxes = ['msgs', 'aiMsgs'].map($).filter(Boolean);
+  const toEnd = () => boxes.forEach(b => { b.scrollTop = b.scrollHeight; });
+
+  function fit(keepEnd) {
+    if (!root.classList.contains('chatting')) return;
+    const top = view ? view.offsetTop : 0, height = view ? view.height : innerHeight, bar = header.offsetHeight;
+    root.style.setProperty('--vtop', top + 'px');
+    root.style.setProperty('--ctop', top + bar + 'px');
+    root.style.setProperty('--cheight', height - bar + 'px');
+    if (keepEnd) requestAnimationFrame(toEnd);
+  }
+  view?.addEventListener('resize', () => fit(true));
+  view?.addEventListener('scroll', () => fit(false));
+  addEventListener('resize', () => fit(true));
+
+  const routeK = route;
+  route = () => {
+    root.classList.toggle('chatting', isChat());
+    routeK();
+    if (isChat()) { scrollTo(0, 0); fit(true); }
+  };
+
+  /* Photos load a little later, so stay at the newest message */
+  boxes.forEach(b => b.addEventListener('load', () => {
+    if (b.scrollHeight - b.scrollTop - b.clientHeight < 500) b.scrollTop = b.scrollHeight;
+  }, true));
+
+  /* Keep the keyboard open after pressing Send */
+  document.querySelectorAll('#sendForm button:not([type="button"]), #aiSend').forEach(b => b.addEventListener('pointerdown', e => e.preventDefault()));
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
