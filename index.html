@@ -1157,6 +1157,67 @@ function muted(uid) { return !!links[uid]?.mute; }
     }, fail));
   };
 }
+
+/* ---------- Search by name ---------- */
+{
+  T.findUser = ['নাম বা ইউজারনেম লিখুন', 'Enter a name or username'];
+  Object.assign(T, { foundCount:['জন পাওয়া গেছে', 'found'], addPerson:['যোগ করুন', 'Add'] });
+  const clean = s => s.normalize('NFC').toLowerCase().trim();
+  const wordsOf = s => clean(s).split(/\s+/).filter(Boolean);
+  const keysOf = name => {
+    const keys = new Set();
+    for (const w of wordsOf(name)) for (let i = 1; i <= Math.min(w.length, 20); i++) keys.add(w.slice(0, i));
+    return [...keys];
+  };
+
+  /* Save searchable name parts in my own profile */
+  async function saveKeys() {
+    if (!me || !prof) return;
+    const keys = keysOf(prof.name);
+    if (JSON.stringify(keys) === JSON.stringify(prof.keys)) return;
+    const uid = me.uid;
+    await F.updateDoc(F.doc(db, 'users', uid), { keys });
+    if (me?.uid === uid && prof) prof = { ...prof, keys };
+  }
+  const listenS = listen, submitS = $('profileForm').onsubmit;
+  listen = () => { listenS(); safe(saveKeys)(); };
+  $('profileForm').onsubmit = async e => { await submitS(e); await safe(saveKeys)(); };
+
+  $('userForm').onsubmit = safe(async e => {
+    e.preventDefault();
+    const q = clean($('userFind').value).replace(/^@/, ''), words = wordsOf(q);
+    if (!words.length) return;
+    $('userList').replaceChildren(t('loading'));
+    const col = F.collection(db, 'users');
+    try {
+      const [byUser, byName] = await Promise.all([
+        F.getDocs(F.query(col, F.where('username', '>=', q), F.where('username', '<=', q + '\uf8ff'), F.limit(50))),
+        F.getDocs(F.query(col, F.where('keys', 'array-contains', words[0].slice(0, 20)), F.limit(50)))
+      ]);
+      const found = new Map();
+      byUser.docs.forEach(d => found.set(d.id, d.data()));
+      byName.docs.forEach(d => {
+        const parts = wordsOf(d.data().name);
+        if (words.every(w => parts.some(x => x.startsWith(w)))) found.set(d.id, d.data());
+      });
+      found.delete(me.uid);
+      const rows = [...found].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([uid, p]) => {
+        const actions = el('div', { className:'btns' }, btn('message', () => go('chat/' + uid)));
+        const added = links[uid]?.added ?? chats.some(c => c.members.includes(uid));
+        if (!added) {
+          const add = btn('addPerson', async () => {
+            await F.setDoc(F.doc(db, 'users', me.uid, 'private', 'people'), { [uid]:{ added:true } }, { merge:true });
+            add.remove();
+          }, 'soft');
+          actions.append(add);
+        }
+        return el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }),
+          el('div', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:'@' + p.username }), actions));
+      });
+      $('userList').replaceChildren(...(rows.length ? [el('p', { textContent:`${rows.length} ${t('foundCount')}` }), ...rows] : [t('nothing')]));
+    } catch (err) { $('userList').replaceChildren(); throw err; }
+  });
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
