@@ -1680,6 +1680,241 @@ if ($('fingerUse')) {
     setTimeout(() => { if (!$('lock').hidden) $('fingerUse').click(); }, 300);
   }
 }
+
+/* ---------- Quran: Nurani script and Bangla uccharon ---------- */
+{
+  Object.assign(T, { sound:['বাংলা উচ্চারণ দেখান', 'Show Bangla pronunciation'], noSound:['বাংলা উচ্চারণ লোড হয়নি', 'Bangla pronunciation did not load'] });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .indopak{font-family:"IndoPakNastaleeq";font-size:34px;line-height:2.3;margin:4px 0 10px}
+    .uccharon{color:#0f6b63;font-size:17px;line-height:1.7;margin:0 0 8px}</style>`);
+  $('showBn').closest('label').insertAdjacentHTML('afterend', '<label class="row" style="margin-top:8px"><input id="showSound" type="checkbox" checked><span data-t="sound"></span></label>');
+  async function cached(key, url, read) {
+    const old = await pages('readonly', s => s.get(key)); if (old) return old;
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const data = await read(r); await pages('readwrite', s => s.put(data, key)); return data;
+  }
+  let fontReady, soundReady;
+  const loadFont = () => fontReady ||= cached('indopak-font', 'https://verses.quran.foundation/fonts/quran/hafs/nastaleeq/indopak/indopak-nastaleeq-waqf-lazim-v4.2.1.woff2', r => r.arrayBuffer())
+    .then(async b => { document.fonts.add(await new FontFace('IndoPakNastaleeq', b).load()); return true; }).catch(e => { console.error(e); fontReady = null; return false; });
+  const loadIndo = n => cached('indopak-' + n, `https://api.quran.com/api/v4/quran/verses/indopak_nastaleeq?chapter_number=${n}`, async r => (await r.json()).verses.map(v => v.text_indopak_nastaleeq))
+    .catch(e => { console.error(e); return null; });
+  const loadSound = () => soundReady ||= cached('uccharon', 'https://cdn.jsdelivr.net/gh/fbimposter33-hue/quran-api-by-shuvo@1/editions/ben-uccharon.min.json', async r => (await r.json()).quran)
+    .then(list => new Map(list.map(v => [v.chapter + ':' + v.verse, v.text]))).catch(e => { console.error(e); soundReady = null; return null; });
+
+  showSurah = async () => {
+    const n = $('surah').value, mine = ++quranReq; $('ayahs').replaceChildren(); $('quranMsg').textContent = t('loading');
+    try {
+      const [[ar, bn], indo, sound, font] = await Promise.all([quranLoad(surahPath(n)), loadIndo(n), loadSound(), loadFont()]);
+      if (mine !== quranReq) return;
+      const nurani = font && indo?.length === ar.ayahs.length;
+      $('ayahs').replaceChildren(...ar.ayahs.map((a, i) => {
+        const say = sound?.get(n + ':' + a.numberInSurah);
+        return el('div', { className:'card' }, el('small', { textContent:`${n}:${a.numberInSurah}` }),
+          el('p', { className:nurani ? 'indopak' : 'arabic', lang:'ar', dir:'rtl', textContent:nurani ? indo[i] : a.text }),
+          ...(say ? [el('p', { className:'uccharon', lang:'bn', textContent:say, hidden:!$('showSound').checked })] : []),
+          el('div', { className:'bn', lang:'bn', textContent:bn.ayahs[i].text, hidden:!$('showBn').checked }));
+      }));
+      $('quranMsg').textContent = `${bn.edition.name} | Khalid Hassan (al_quran) | alquran.cloud, quran.com` + (sound ? '' : ' | ' + t('noSound'));
+      pref.set('lastSurah', n);
+    } catch (e) { console.error(e); if (mine === quranReq) $('quranMsg').textContent = t('netFail'); }
+  };
+  $('surah').onchange = () => showSurah();
+  $('showSound').onchange = () => document.querySelectorAll('.uccharon').forEach(x => x.hidden = !$('showSound').checked);
+  $('quranAll').onclick = async () => {
+    $('quranAll').disabled = true;
+    try {
+      if (!await loadFont() || !await loadSound()) throw new Error('offline');
+      for (let n = 1; n <= 114; n++) {
+        $('quranMsg').textContent = `${n}/114`; await quranLoad(surahPath(n)); if (!await loadIndo(n)) throw new Error('offline');
+        await new Promise(r => setTimeout(r, 300));
+      }
+      $('quranMsg').textContent = t('saved');
+    } catch { $('quranMsg').textContent = t('netFail'); }
+    $('quranAll').disabled = false;
+  };
+}
+
+/* ---------- Alarm ---------- */
+{
+  Object.assign(T, {
+    alarm:['অ্যালার্ম', 'Alarm'], alWarn:['অ্যাপ খোলা ও স্ক্রিন অন থাকলেই অ্যালার্ম বাজবে। ঘুমানোর আগে নাইট ক্লক চালু করুন, ফোন চার্জে রাখুন, মিডিয়া ভলিউম বাড়ান।', 'Alarms ring only while the app is open and the screen is on. Start the night clock before sleeping, keep the phone charging and turn media volume up.'],
+    alNight:['নাইট ক্লক চালু করুন', 'Start night clock'], alTime:['সময়', 'Time'], alName:['অ্যালার্মের নাম', 'Alarm name'], alDaily:['প্রতিদিন', 'Every day'],
+    alHow:['বন্ধ করার উপায়', 'How to turn it off'], alByFinger:['ফিঙ্গারপ্রিন্ট', 'Fingerprint'], alByPhoto:['একই জিনিসের ছবি তুলে', 'Photo of the same thing'],
+    alAgain:['কত মিনিট পরে আবার বাজবে', 'Minutes before it rings again'], alLevel:['ছবি কতটা মিলতে হবে', 'How closely photos must match'],
+    alEasy:['সহজ', 'Easy'], alNormal:['মাঝারি', 'Normal'], alHard:['কঠিন', 'Strict'], alCam:['ক্যামেরা', 'Camera'], alGallery:['গ্যালারি', 'Gallery'],
+    alTest:['ছবি মিলিয়ে দেখুন', 'Test photo'], alNeedFinger:['আগে প্রোফাইল থেকে PIN ও ফিঙ্গারপ্রিন্ট চালু করুন।', 'Turn on PIN and fingerprint in your profile first.'], alNeedPhoto:['আগে একটি ছবি দিন।', 'Add a photo first.'],
+    alOffFinger:['ফিঙ্গার দিয়ে বন্ধ করুন', 'Turn off with fingerprint'], alOffPhoto:['ছবি তুলে বন্ধ করুন', 'Turn off with photo'], alLater:['পরে আবার বাজুক', 'Ring again later'], alStop:['জরুরি বন্ধ', 'Emergency stop'],
+    alRinging:['অ্যালার্ম বাজছে', 'Alarm ringing'], alNo:['মেলেনি। মিল: ', 'No match. Similarity: '], alYes:['মিলেছে: ', 'Match: '], alFail:['যাচাই হয়নি', 'Could not verify'], alNext:['আবার বাজবে: ', 'Rings again in: '], alSnap:['ছবি তুলুন', 'Take photo']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .alfull{position:fixed;inset:0;background:#06100f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
+    .alclock{font-size:72px;line-height:1}.alfull button{min-width:230px;padding:15px}
+    #alRing img{max-width:220px;max-height:25vh;border-radius:12px}#alView{max-width:100%;max-height:70vh;border-radius:12px;background:#000}
+    #alPrev{max-width:150px;border-radius:10px;display:block;margin:8px 0}.altime{font-size:30px}</style>`);
+  document.querySelector('main').insertAdjacentHTML('beforeend', `<section id="v-alarm" hidden><h2 data-t="alarm"></h2>
+    <div class="card"><small data-t="alWarn"></small><div class="btns"><button id="alStart" type="button" data-t="alNight"></button></div></div>
+    <form class="card" id="alForm"><label><span data-t="alTime"></span><input id="alAt" type="time" required></label><input id="alLabel" data-p="alName" maxlength="60">
+      <label class="row"><input id="alEvery" type="checkbox" checked><span data-t="alDaily"></span></label>
+      <label><span data-t="alHow"></span><select id="alMode"><option value="finger" data-t="alByFinger"></option><option value="photo" data-t="alByPhoto"></option></select></label>
+      <div id="alPhotoBox" hidden><div class="btns"><button id="alUseCam" type="button" class="soft" data-t="alCam"></button><button id="alUseFile" type="button" class="soft" data-t="alGallery"></button></div>
+        <input id="alFile" type="file" accept="image/*" hidden><img id="alPrev" alt="" hidden>
+        <label><span data-t="alLevel"></span><select id="alMatch"><option value="0.45" data-t="alEasy"></option><option value="0.55" data-t="alNormal" selected></option><option value="0.68" data-t="alHard"></option></select></label></div>
+      <label><span data-t="alAgain"></span><input id="alMin" type="number" min="1" max="60" value="5" required></label><button data-t="save"></button></form>
+    <div id="alList"></div></section>`);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="alClock" class="alfull" style="z-index:16" hidden><div class="alclock"></div><button id="alClose" type="button" class="soft" data-t="close"></button></div>
+    <div id="alRing" class="alfull" style="z-index:30" hidden><div class="alclock"></div><span id="alTitle"></span><img id="alSample" alt=""><span id="alMsg" role="alert"></span>
+      <button id="alFinger" type="button" data-t="alOffFinger"></button><button id="alPhoto" type="button" data-t="alOffPhoto"></button>
+      <button id="alLaterBtn" type="button" class="soft" data-t="alLater"></button><button id="alStopBtn" type="button" class="del" data-t="alStop"></button></div>
+    <div id="alCamera" class="alfull" style="z-index:31" hidden><video id="alView" autoplay playsinline muted></video><button id="alSnap" type="button" data-t="alSnap"></button><button id="alCancel" type="button" class="soft" data-t="cancel"></button></div>`);
+
+  const alarmDb = openDb('daily-alarm', 'alarms', { keyPath:'id' });
+  const put = a => alarmDb('readwrite', s => s.put(a));
+  let alarms = [], photo = '', ringing = null, nextRing = 0, fails = 0, beeps = null, ctx = null, wake = null, night = false;
+  const timeOf = a => { const d = new Date(), [h, m] = a.time.split(':'); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const keyOf = a => today() + ' ' + a.time;
+  const passed = a => Date.now() >= timeOf(a) ? keyOf(a) : '';
+
+  /* Camera */
+  async function shoot() {
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } });
+    $('alView').srcObject = stream; $('alCamera').hidden = false;
+    return new Promise(done => {
+      const end = x => { stream.getTracks().forEach(k => k.stop()); $('alView').srcObject = null; $('alCamera').hidden = true; done(x); };
+      $('alCancel').onclick = () => end(null);
+      $('alSnap').onclick = () => {
+        const v = $('alView'); if (!v.videoWidth) return;
+        const c = el('canvas', { width:v.videoWidth, height:v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0); c.toBlob(end, 'image/jpeg', .9);
+      };
+    });
+  }
+
+  /* Simple photo comparison on this device: colours + layout */
+  async function feature(blob) {
+    const b = await createImageBitmap(blob), N = 32, side = Math.min(b.width, b.height), c = el('canvas', { width:N, height:N }), g = c.getContext('2d');
+    g.drawImage(b, (b.width - side) / 2, (b.height - side) / 2, side, side, 0, 0, N, N);
+    const d = g.getImageData(0, 0, N, N).data, grey = [], hist = new Array(64).fill(0);
+    for (let i = 0; i < d.length; i += 4) grey.push((d[i] + d[i + 1] + d[i + 2]) / 3);
+    const k = 128 / Math.max(8, grey.reduce((a, x) => a + x, 0) / grey.length), bin = x => Math.min(3, Math.floor(x * k / 64));
+    for (let i = 0; i < d.length; i += 4) hist[bin(d[i]) * 16 + bin(d[i + 1]) * 4 + bin(d[i + 2])] += 1 / grey.length;
+    return { grey, hist, N };
+  }
+  function compare(a, b) {
+    const colour = a.hist.reduce((s, x, i) => s + Math.min(x, b.hist[i]), 0), N = a.N; let best = 0;
+    for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+      let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
+      for (let y = Math.max(0, -dy); y < Math.min(N, N - dy); y++) for (let x = Math.max(0, -dx); x < Math.min(N, N - dx); x++) {
+        const p = a.grey[y * N + x], q = b.grey[(y + dy) * N + x + dx]; n++; sa += p; sb += q; aa += p * p; bb += q * q; ab += p * q;
+      }
+      const va = aa - sa * sa / n, vb = bb - sb * sb / n;
+      if (va > 1 && vb > 1) best = Math.max(best, (ab - sa * sb / n) / Math.sqrt(va * vb));
+    }
+    return .4 * colour + .6 * best;
+  }
+  const similarity = async (a, blob) => compare(await feature(await (await fetch(a.photo)).blob()), await feature(blob));
+
+  /* Sound and screen */
+  function wakeAudio() { ctx ||= new AudioContext(); return ctx.resume(); }
+  function tone() {
+    try {
+      wakeAudio().catch(() => {});
+      [0, .25, .5].forEach((at, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = [880, 1100, 1320][i]; g.gain.value = .35;
+        o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + .2);
+      });
+    } catch (e) { console.error(e); }
+    navigator.vibrate?.([300, 100, 300]);
+  }
+  async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { console.error(e); } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (night || ringing)) keepAwake(); });
+  $('alStart').onclick = safe(async () => { night = true; $('alClock').hidden = false; await wakeAudio(); await keepAwake(); });
+  $('alClose').onclick = () => { night = false; $('alClock').hidden = true; if (!ringing) wake?.release().catch(() => {}); };
+
+  /* Ringing */
+  function sound() { nextRing = 0; $('alMsg').textContent = t('alRinging'); clearInterval(beeps); tone(); beeps = setInterval(tone, 1000); }
+  function quiet() { clearInterval(beeps); nextRing = Date.now() + ringing.again * 60000; }
+  function startRing(a) {
+    ringing = a; fails = 0; pref.set('alarmRing', JSON.stringify({ id:a.id, at:Date.now() }));
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    $('alTitle').textContent = a.label; $('alSample').hidden = a.mode !== 'photo'; if (a.mode === 'photo') $('alSample').src = a.photo;
+    $('alFinger').hidden = a.mode !== 'finger'; $('alPhoto').hidden = a.mode !== 'photo'; $('alStopBtn').hidden = true; $('alRing').hidden = false;
+    keepAwake(); sound();
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted')
+      navigator.serviceWorker?.getRegistration().then(r => r?.showNotification('⏰ ' + a.time, { body:a.label || t('alRinging'), tag:'alarm', requireInteraction:true, data:{ hash:'alarm' } })).catch(console.error);
+  }
+  async function off() {
+    const a = ringing; if (!a) return; ringing = null; nextRing = 0; clearInterval(beeps); navigator.vibrate?.(0);
+    pref.set('alarmRing', ''); $('alRing').hidden = true; if (!night) wake?.release().catch(() => {});
+    if (!a.daily) { a.on = false; await put(a); await loadAlarms(); }
+  }
+  function failed(text) { if (!ringing) return; fails++; quiet(); $('alMsg').textContent = text; if (fails >= 3) $('alStopBtn').hidden = false; }
+  $('alLaterBtn').onclick = quiet; $('alStopBtn').onclick = safe(off);
+  $('alFinger').onclick = async () => {
+    try {
+      const id = Uint8Array.from(atob(pref.get('finger')), c => c.charCodeAt(0));
+      await navigator.credentials.get({ publicKey:{ challenge:crypto.getRandomValues(new Uint8Array(32)), userVerification:'required', timeout:60000, allowCredentials:[{ type:'public-key', id, transports:['internal'] }] } });
+      await off();
+    } catch (e) { console.error(e); failed(t('alFail')); }
+  };
+  $('alPhoto').onclick = async () => {
+    try {
+      const a = ringing, shot = await shoot(); if (!shot || ringing !== a) return;
+      const s = await similarity(a, shot); if (s >= a.level) await off(); else failed(t('alNo') + Math.round(s * 100) + '%');
+    } catch (e) { console.error(e); failed(t('alFail')); }
+  };
+  async function tick() {
+    const now = new Date(), clock = now.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour:'numeric', minute:'2-digit' });
+    document.querySelectorAll('.alclock').forEach(x => x.textContent = clock);
+    if (ringing) {
+      if (nextRing && Date.now() >= nextRing) sound();
+      else if (nextRing) { const s = Math.ceil((nextRing - Date.now()) / 1000); $('alTitle').textContent = `${t('alNext')}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+      else $('alTitle').textContent = ringing.label;
+      return;
+    }
+    const a = alarms.find(x => x.on && x.last !== keyOf(x) && Date.now() >= timeOf(x) && Date.now() - timeOf(x) < 600000);
+    if (a) { a.last = keyOf(a); startRing(a); await put(a); }
+  }
+  setInterval(() => tick().catch(console.error), 1000);
+
+  /* Page */
+  async function loadAlarms() { alarms = (await alarmDb('readonly', s => s.getAll())).sort((a, b) => a.time.localeCompare(b.time)); drawAlarms(); }
+  function drawAlarms() {
+    $('alList').replaceChildren(...alarms.map(a => {
+      const c = el('input', { type:'checkbox', checked:a.on, onchange:safe(async () => { a.on = c.checked; a.last = passed(a); await put(a); }) }); c.setAttribute('aria-label', a.time);
+      const b = el('div', { className:'btns' });
+      if (a.mode === 'photo') b.append(btn('alTest', async () => { const f = await shoot(); if (!f) return; const s = await similarity(a, f); alert(t(s >= a.level ? 'alYes' : 'alNo') + Math.round(s * 100) + '%'); }, 'soft'));
+      b.append(btn('del', async () => { if (!confirm(t('sure'))) return; await alarmDb('readwrite', s => s.delete(a.id)); await loadAlarms(); }, 'del'));
+      return el('div', { className:'card' }, el('div', { className:'row' }, el('div', { className:'grow' }, el('span', { className:'altime', textContent:a.time }), el('br'),
+        el('small', { textContent:[a.label, a.daily ? t('alDaily') : '', t(a.mode === 'photo' ? 'alByPhoto' : 'alByFinger')].filter(Boolean).join(' | ') })), c), b);
+    }));
+  }
+  const setPhoto = async f => { photo = f ? await shrink(f, 800) : ''; $('alPrev').hidden = !photo; if (photo) $('alPrev').src = photo; };
+  $('alMode').onchange = () => { $('alPhotoBox').hidden = $('alMode').value !== 'photo'; };
+  $('alUseCam').onclick = safe(async () => { const f = await shoot(); if (f) await setPhoto(f); });
+  $('alUseFile').onclick = () => $('alFile').click();
+  $('alFile').onchange = safe(async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await setPhoto(f); });
+  $('alForm').onsubmit = safe(async e => {
+    e.preventDefault(); const mode = $('alMode').value;
+    if (mode === 'finger' && !pref.get('finger')) return alert(t('alNeedFinger'));
+    if (mode === 'photo' && !photo) return alert(t('alNeedPhoto'));
+    const a = { id:newId(), time:$('alAt').value, label:$('alLabel').value.trim(), daily:$('alEvery').checked, mode, photo:mode === 'photo' ? photo : '', level:Number($('alMatch').value), again:Number($('alMin').value), on:true };
+    a.last = passed(a); await put(a); $('alForm').reset(); $('alMode').onchange(); await setPhoto(null); await loadAlarms(); alert(t('saved'));
+  });
+
+  const applyA = applyLang;
+  applyLang = () => {
+    if (!TABS.some(x => x[0] === 'alarm')) TABS.splice(6, 0, ['alarm', '⏰']);
+    applyA(); drawAlarms();
+    document.querySelectorAll('#tiles span, #menu span').forEach(x => {
+      if (x.textContent.trim() === '⏰') x.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M3 6l3-3M21 6l-3-3"/></svg>';
+    });
+  };
+  safe(async () => {
+    await loadAlarms();
+    const old = JSON.parse(pref.get('alarmRing') || 'null'), a = old && alarms.find(x => x.id === old.id);
+    if (a && Date.now() - old.at < 7200000) startRing(a); else pref.set('alarmRing', '');
+  })();
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
