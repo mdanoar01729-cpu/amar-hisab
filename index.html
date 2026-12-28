@@ -509,7 +509,57 @@ $('accept').onclick = async () => {
 $('hang').onclick = () => endCall();
 $('mute').onclick = () => call?.stream?.getAudioTracks().forEach(x => x.enabled = !x.enabled);
 $('audioBtn').onclick = () => startCall('audio'); $('videoBtn').onclick = () => startCall('video');
+  
+/* ---------- Block ---------- */
+Object.assign(T, {
+  block:['ব্লক', 'Block'], unblock:['আনব্লক', 'Unblock'],
+  blockAsk:['ব্লক করবেন? কেউ কাউকে মেসেজ বা কল দিতে পারবেন না।', 'Block this person? Neither of you will be able to message or call.'],
+  blockedList:['ব্লক করা মানুষ', 'Blocked people'],
+  cantSend:['এই মানুষকে মেসেজ পাঠানো যাচ্ছে না।', 'You cannot message this person.']
+});
+let blocked = new Set();
+const blockBtn = el('button', { type:'button' });
+$('videoBtn').after(blockBtn);
+blockBtn.parentElement.style.flexWrap = 'wrap';
+$('msgBox').insertAdjacentHTML('beforeend', '<h3 data-t="blockedList"></h3><div id="blockedPeople"></div>');
 
+async function setBlock(uid, on) {
+  if (on && !confirm(t('blockAsk'))) return;
+  const ref = F.doc(db, 'users', me.uid, 'blocked', uid);
+  if (on) { await F.setDoc(ref, { at:F.serverTimestamp() }); if (call) endCall(); }
+  else await F.deleteDoc(ref);
+}
+blockBtn.onclick = safe(() => setBlock(peer, !blocked.has(peer)));
+
+async function paintBlock() {
+  if (!me) blocked = new Set();
+  const is = blocked.has(peer), list = blocked;
+  blockBtn.textContent = t(is ? 'unblock' : 'block');
+  blockBtn.className = is ? 'soft' : 'del';
+  $('audioBtn').hidden = $('videoBtn').hidden = $('sendForm').hidden = is;
+  const rows = await Promise.all([...list].map(async uid => {
+    const p = await person(uid);
+    return el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }),
+      el('div', { className:'grow', textContent:`${p.name} @${p.username}` }),
+      btn('unblock', () => setBlock(uid, false), 'soft'));
+  }));
+  if (list === blocked) $('blockedPeople').replaceChildren(...(rows.length ? rows : ['—']));
+}
+
+const baseListen = listen, basePaint = paint, baseOpen = openChat, baseSend = send;
+listen = () => {
+  baseListen();
+  stops.push(F.onSnapshot(F.collection(db, 'users', me.uid, 'blocked'), s => {
+    blocked = new Set(s.docs.map(d => d.id)); safe(paintBlock)();
+  }, fail));
+};
+paint = () => { basePaint(); safe(paintBlock)(); };
+openChat = uid => { const r = baseOpen(uid); safe(paintBlock)(); return r; };
+send = async (...a) => {
+  try { await baseSend(...a); }
+  catch (e) { throw e.code === 'permission-denied' ? new Error(t('cantSend')) : e; }
+};
+  
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
 const menu = open => { $('menu').hidden = $('shade').hidden = !open; };
