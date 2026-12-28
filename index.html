@@ -2723,6 +2723,125 @@ if ($('alForm')) {
   const applyM = applyLang;
   applyLang = () => { applyM(); drawRole(); };
 }
+
+/* ---------- Phone contacts, partial and number search ---------- */
+{
+  T.findUser = ['নাম, ইউজারনেম বা ফোন নম্বর', 'Name, username or phone number'];
+  Object.assign(T, {
+    pcTitle:['ফোনের কন্টাক্ট', 'Phone contacts'], pcAdd:['ফোন থেকে বাছুন', 'Choose from phone'], pcCheck:['আবার মিলান', 'Check again'],
+    pcNote:['বাছা নম্বরগুলো অ্যাপের ইউজারদের সাথে মিলিয়ে দেখা হয়। তালিকা শুধু এই ফোনে থাকে।', 'Chosen numbers are checked against app users. The list stays on this phone.'],
+    pcNo:['এটি শুধু Android ফোনের Chrome-এ কাজ করে।', 'This works only in Chrome on Android phones.'], pcOn:['অ্যাপে আছেন', 'Uses this app'], pcCall:['কল', 'Call'], pcInvite:['আমন্ত্রণ', 'Invite'],
+    pcText:['আমার সাথে Daily Life অ্যাপে যোগ দিন:', 'Join me on Daily Life:'], pcFind:['আমার নম্বর দিয়ে খুঁজলে আমাকে দেখাক', 'Let people find me by this number'],
+    pcBad:['সঠিক ফোন নম্বর দিন।', 'Enter a valid phone number.'], pcTaken:['এই নম্বর অন্য অ্যাকাউন্টে যুক্ত আছে।', 'This number is linked to another account.'], pcPlus:['যোগ করুন', 'Add'], pcCount:['জন পাওয়া গেছে', 'found']
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>#phoneBox{border-top:1px solid #8aa39d55;padding-top:14px}.pcrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #8aa39d33}.pcrow button{padding:8px 11px;font-size:14px}</style>');
+
+  const clean = s => (s || '').normalize('NFC').toLowerCase().trim(), words = s => clean(s).split(/\s+/).filter(Boolean);
+  function normal(s) {
+    let n = (s || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[^\d]/g, '').replace(/^00/, '');
+    if (/^01\d{9}$/.test(n)) n = '88' + n; else if (/^1\d{9}$/.test(n)) n = '880' + n;
+    return /^\d{8,15}$/.test(n) && n[0] !== '0' ? n : '';
+  }
+  const byPhone = async n => { const s = await F.getDoc(F.doc(db, 'phones', n)); return s.exists() ? s.data().uid : null; };
+
+  /* Name pieces, so any part of a name can be found */
+  function pieces(p) {
+    const out = new Set();
+    for (const w of [...words(p.name), clean(p.username)]) for (let i = 0; i < w.length; i++) for (let n = 1; n <= 12 && i + n <= w.length; n++) out.add(w.slice(i, i + n));
+    return [...out].slice(0, 1500);
+  }
+  async function savePieces() {
+    if (!me || !prof) return; const uid = me.uid, grams = pieces(prof);
+    if (JSON.stringify(grams) === JSON.stringify(prof.grams)) return;
+    await F.updateDoc(F.doc(db, 'users', uid), { grams }); if (me?.uid === uid && prof) prof = { ...prof, grams };
+  }
+
+  /* Search */
+  const addLink = uid => F.setDoc(F.doc(db, 'users', me.uid, 'private', 'people'), { [uid]:{ added:true } }, { merge:true });
+  const isAdded = uid => links[uid]?.added ?? chats.some(c => c.members.includes(uid));
+  $('userForm').onsubmit = safe(async e => {
+    e.preventDefault(); const raw = $('userFind').value.trim(), q = clean(raw).replace(/^@/, ''), parts = words(q); if (!parts.length) return;
+    $('userList').replaceChildren(t('loading'));
+    try {
+      const col = F.collection(db, 'users'), long = [...parts].sort((a, b) => b.length - a.length)[0], found = new Map();
+      const number = /^[+\d০-৯\s()-]{6,}$/.test(raw) ? normal(raw) : '';
+      const [a, b, c, uid] = await Promise.all([
+        F.getDocs(F.query(col, F.where('grams', 'array-contains', long.slice(0, 12)), F.limit(50))),
+        F.getDocs(F.query(col, F.where('username', '>=', q), F.where('username', '<=', q + '\uf8ff'), F.limit(30))),
+        F.getDocs(F.query(col, F.where('keys', 'array-contains', parts[0].slice(0, 20)), F.limit(30))),
+        number ? byPhone(number) : null
+      ]);
+      for (const d of [...a.docs, ...b.docs, ...c.docs]) { const p = d.data(), text = clean(p.name) + ' ' + p.username; if (parts.every(w => text.includes(w))) found.set(d.id, p); }
+      if (uid) found.set(uid, await person(uid));
+      found.delete(me.uid);
+      const rows = [...found].sort((x, y) => x[1].name.localeCompare(y[1].name)).map(([id, p]) => {
+        const actions = el('div', { className:'btns' }, btn('message', () => go('chat/' + id)));
+        if (!isAdded(id)) { const plus = btn('pcPlus', async () => { await addLink(id); plus.remove(); }, 'soft'); actions.append(plus); }
+        return el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }), el('div', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:'@' + p.username }), actions));
+      });
+      $('userList').replaceChildren(...(rows.length ? [el('p', { textContent:`${rows.length} ${t('pcCount')}` }), ...rows] : [t('nothing')]));
+    } catch (err) { $('userList').replaceChildren(); throw err; }
+  });
+
+  /* Phone contacts */
+  ($('conPanel') || $('msgBox')).insertAdjacentHTML('beforeend', `<div id="phoneBox"><div class="row"><span class="grow" data-t="pcTitle"></span><button id="pcCheck" type="button" class="soft" data-t="pcCheck"></button><button id="pcAdd" type="button" data-t="pcAdd"></button></div>
+    <small data-t="pcNote"></small><div id="pcList"></div></div>`);
+  const key = () => 'phoneBook_' + me?.uid;
+  const book = () => { try { return JSON.parse(pref.get(key())) || []; } catch { return []; } };
+  async function match(list) {
+    const uid = me.uid, out = [];
+    for (let i = 0; i < list.length; i += 10) out.push(...await Promise.all(list.slice(i, i + 10).map(async x => ({ ...x, uid:await byPhone(x.tel) }))));
+    if (me?.uid === uid) { pref.set(key(), JSON.stringify(out)); await drawBook(); }
+  }
+  let turn = 0;
+  async function drawBook() {
+    const my = ++turn; if (!me || !prof) { $('pcList').replaceChildren(); return; }
+    const list = book().filter(x => x.uid !== me.uid).sort((a, b) => !!b.uid - !!a.uid || a.name.localeCompare(b.name));
+    const people = await Promise.all(list.map(x => x.uid ? person(x.uid) : null)); if (my !== turn) return;
+    $('pcCheck').hidden = !list.length;
+    $('pcList').replaceChildren(...list.map((x, i) => {
+      const actions = x.uid ? [btn('message', async () => { if (!isAdded(x.uid)) await addLink(x.uid); go('chat/' + x.uid); })]
+        : [btn('pcCall', () => { location.href = 'tel:+' + x.tel; }, 'soft'), btn('pcInvite', async () => {
+            const url = location.origin + location.pathname;
+            try { if (navigator.share) await navigator.share({ text:t('pcText'), url }); else location.href = `sms:+${x.tel}?body=${encodeURIComponent(t('pcText') + ' ' + url)}`; }
+            catch (err) { if (err.name !== 'AbortError') throw err; }
+          }, 'soft')];
+      return el('div', { className:'pcrow' }, el('img', { className:'face', src:face(people[i]), alt:'' }),
+        el('div', { className:'grow' }, x.name, el('br'), el('small', { textContent:'+' + x.tel + (x.uid ? ' · ' + t('pcOn') : '') })), ...actions);
+    }));
+  }
+  $('pcAdd').onclick = safe(async () => {
+    if (!navigator.contacts?.select) return alert(t('pcNo'));
+    const picked = await navigator.contacts.select(['name', 'tel'], { multiple:true }), all = new Map(book().map(x => [x.tel, x]));
+    for (const p of picked) for (const n of p.tel || []) { const tel = normal(n); if (tel) all.set(tel, { name:p.name?.[0] || '+' + tel, tel }); }
+    if (picked.length) await match([...all.values()]);
+  });
+  $('pcCheck').onclick = safe(() => match(book()));
+
+  /* Let others find me by number: off unless the person turns it on */
+  let info = {};
+  $('myPhone').closest('label').insertAdjacentHTML('afterend', '<label class="row" style="margin-bottom:10px"><input id="phoneFind" type="checkbox"><span data-t="pcFind"></span></label>');
+  async function savePhone(phone, on) {
+    const next = on ? normal(phone) : '', old = info.phoneKey || '';
+    if (on && !next) return alert(t('pcBad'));
+    if (next === old) return;
+    if (next) { const uid = await byPhone(next); if (uid && uid !== me.uid) return alert(t('pcTaken')); }
+    const batch = F.writeBatch(db);
+    if (old) batch.delete(F.doc(db, 'phones', old));
+    if (next) batch.set(F.doc(db, 'phones', next), { uid:me.uid });
+    batch.set(F.doc(db, 'users', me.uid, 'private', 'info'), { phoneKey:next }, { merge:true }); await batch.commit();
+  }
+  const submitN = $('profileForm').onsubmit, listenN = listen, paintN = paint;
+  $('profileForm').onsubmit = async e => {
+    const phone = $('myPhone').value, on = $('phoneFind').checked; await submitN(e);
+    if (me && prof) { await safe(savePhone)(phone, on); await safe(savePieces)(); }
+  };
+  listen = () => {
+    listenN(); info = {}; safe(savePieces)(); safe(drawBook)();
+    stops.push(F.onSnapshot(F.doc(db, 'users', me.uid, 'private', 'info'), s => { info = s.data() || {}; $('phoneFind').checked = !!info.phoneKey; }, fail));
+  };
+  paint = () => { paintN(); if (!me) { info = {}; $('phoneFind').checked = false; } safe(drawBook)(); };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
