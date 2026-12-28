@@ -8,7 +8,7 @@
   "background_color": "#04301c",
   "theme_color": "#0b4f4a",
   "icons": [
-    { "src": "icon.svg?v=4", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon.svg?v=4", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
