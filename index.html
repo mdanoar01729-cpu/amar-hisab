@@ -2041,6 +2041,56 @@ if ($('contactList')) {
   setInterval(() => { if (!document.hidden) drawMoney(); }, 60000);
   drawMoney();
 }
+
+  /* ---------- Dark mode ---------- */
+{
+  Object.assign(T, { darkOn:['ডার্ক মোড', 'Dark mode'], darkOff:['লাইট মোড', 'Light mode'] });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    html.dark{color-scheme:dark}
+    html.dark body{background:#0e1514;color:#e6efed}
+    html.dark header{background:#0a2b28}
+    html.dark .card,html.dark #tiles button,html.dark .person,html.dark #menu,html.dark dialog,html.dark #conPanel,html.dark #chatList,html.dark .pop,html.dark .msg{background:#182321;color:#e6efed}
+    html.dark #banner{background:#22322f!important;color:#e6efed!important}
+    html.dark input,html.dark select,html.dark textarea{background:#101a18;color:#e6efed;border-color:#3b504c}
+    html.dark small,html.dark h3,html.dark .person small{color:#a3b7b2}
+    html.dark #conPanel h3{color:#e6efed}
+    html.dark button.soft,html.dark .dots,html.dark .updots,html.dark #audioBtn,html.dark #videoBtn,html.dark #menu button.soft{background:#24403b;color:#bfe9df}
+    html.dark button.del,html.dark .pop button.del,html.dark #sheet button.del{background:#4a211d;color:#ffc9c1}
+    html.dark #menu button,html.dark .pop button,html.dark .strip button,html.dark #contactList .person{color:#e6efed}
+    html.dark #menu button span{color:#6fd0bf}
+    html.dark #tiles button:not(#x) span{color:#fff}
+    html.dark #sheet button:not(.del),html.dark #upBox button{background:#22322f;color:#e6efed}
+    html.dark .msg.mine{background:#14554c;color:#f0fffb}
+    html.dark #chatList .person{border-color:#26342f}
+    html.dark #fingerUse{background:#1c3833;color:#8fe0d1}
+    html.dark .uccharon{color:#8fe0d1}
+    html.dark .moneyin{color:#76d69b}
+    html.dark .moneyout{color:#ff9d90}
+  </style>`);
+  const MOON = 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z';
+  const SUN = 'M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8';
+  const isDark = () => document.documentElement.classList.contains('dark');
+  const buttons = [];
+  function setDark(on) {
+    document.documentElement.classList.toggle('dark', on);
+    document.querySelector('meta[name="theme-color"]').content = on ? '#0a2b28' : '#0b4f4a';
+    buttons.forEach(label);
+  }
+  function label(b) {
+    b.innerHTML = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-.3em;margin-right:10px"><path d="${isDark() ? SUN : MOON}"/></svg>`;
+    b.append(t(isDark() ? 'darkOff' : 'darkOn'));
+  }
+  function make() {
+    const b = el('button', { type:'button', className:'soft' });
+    b.onclick = () => { const on = !isDark(); pref.set('theme', on ? 'dark' : 'light'); setDark(on); };
+    buttons.push(b); label(b); return b;
+  }
+  const own = make(), inMenu = make(); own.style.width = '100%';
+  $('loginBox').after(el('div', { className:'card' }, own));
+  const applyDark = applyLang;
+  applyLang = () => { applyDark(); buttons.forEach(label); $('menu').append(inMenu); };
+  setDark(pref.get('theme') === 'dark');
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
