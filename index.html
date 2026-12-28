@@ -2981,6 +2981,90 @@ if ($('alForm')) {
   applyLang = () => { applyL(); draw(); };
   initFirebase = async () => { await initL(); if (auth) F.onAuthStateChanged(auth, u => { known = true; if (!u) { settled = null; reg = false; step = 1; } draw(); }); };
 }
+
+/* ---------- Delete number and account ---------- */
+{
+  Object.assign(T, {
+    xNum:['ফোন নম্বর মুছুন', 'Delete phone number'], xNumAsk:['প্রোফাইল ও খোঁজা থেকে আপনার নম্বর মুছে যাবে। মুছবেন?', 'Your number will be removed from your profile and from search. Delete it?'],
+    xAcc:['অ্যাকাউন্ট মুছুন', 'Delete account'], xInfo:['প্রোফাইল, আপনার পাঠানো মেসেজ, ডে, কন্টাক্ট ও ক্লাউডের ফাইল চিরতরে মুছে যাবে। আর ফেরত আনা যাবে না।', 'Your profile, messages you sent, Day posts, contacts and cloud files will be permanently deleted. This cannot be undone.'],
+    xType:['নিশ্চিত করতে DELETE লিখুন', 'Type DELETE to confirm'], xPass:['আপনার পাসওয়ার্ড', 'Your password'], xLocal:['এই ফোনের কাজ, ছবি, ডকুমেন্ট, কোড, অ্যালার্ম ও বইও মুছুন', 'Also delete tasks, photos, documents, code, alarms and books on this phone'],
+    xBusy:['মুছে ফেলা হচ্ছে, অ্যাপ বন্ধ করবেন না...', 'Deleting, please keep the app open...'], xDone:['অ্যাকাউন্ট মুছে ফেলা হয়েছে।', 'Your account has been deleted.'], xBad:['পাসওয়ার্ড বা Google অ্যাকাউন্ট মেলেনি।', 'The password or Google account does not match.'],
+    xHalf:['সব মোছা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Not everything was deleted. Check your internet and try again.']
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>#delBox{width:min(92vw,400px);padding:18px}#delBox [disabled]{opacity:.6}</style>');
+  $('myPhone').closest('label').insertAdjacentHTML('afterend', '<div class="btns" style="margin:0 0 12px"><button id="delNumber" type="button" class="del" data-t="xNum"></button></div>');
+  $('v-settings').insertAdjacentHTML('beforeend', '<div class="card" id="delCard" hidden><button id="delAccount" type="button" class="del" style="width:100%" data-t="xAcc"></button></div>');
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="delBox"><form id="delForm"><h2 data-t="xAcc"></h2><p data-t="xInfo"></p>
+    <input id="delWord" data-p="xType" autocomplete="off" autocapitalize="characters" required><input id="delPass" type="password" data-p="xPass" autocomplete="current-password" hidden>
+    <label class="row"><input id="delLocal" type="checkbox"><span data-t="xLocal"></span></label><p id="delMsg" role="alert"></p>
+    <div class="btns"><button id="delGo" class="del" data-t="xAcc"></button><button id="delNo" type="button" class="soft" data-t="cancel"></button></div></form></dialog>`);
+
+  const mine = (...path) => F.doc(db, 'users', me.uid, ...path);
+  $('delNumber').onclick = safe(async () => {
+    if (!me || !confirm(t('xNumAsk'))) return;
+    const key = (await F.getDoc(mine('private', 'info'))).data()?.phoneKey, batch = F.writeBatch(db);
+    if (key) batch.delete(F.doc(db, 'phones', key));
+    batch.set(mine('private', 'info'), { phone:'', phoneKey:'' }, { merge:true }); await batch.commit();
+    $('myPhone').value = ''; $('phoneFind') && ($('phoneFind').checked = false); alert(t('saved'));
+  });
+
+  const google = () => !!auth?.currentUser?.providerData.some(p => p.providerId === 'google.com');
+  let busy = false;
+  $('delAccount').onclick = () => { $('delForm').reset(); $('delMsg').textContent = ''; $('delPass').hidden = google(); $('delPass').required = !google(); $('delBox').showModal(); };
+  $('delNo').onclick = () => $('delBox').close();
+  $('delBox').oncancel = e => { if (busy) e.preventDefault(); };
+
+  async function erase(refs) {
+    for (let i = 0; i < refs.length; i += 200) { const b = F.writeBatch(db); refs.slice(i, i + 200).forEach(r => b.delete(r)); await b.commit(); }
+  }
+  const refsOf = async q => (await F.getDocs(q)).docs.map(d => d.ref);
+  async function eraseCloud(uid) {
+    const at = (...p) => F.doc(db, 'users', uid, ...p), col = (...p) => F.collection(db, 'users', uid, ...p), of = (name, field) => F.query(F.collection(db, name), F.where(field, '==', uid));
+    for (const c of (await F.getDocs(F.query(F.collection(db, 'chats'), F.where('members', 'array-contains', uid)))).docs) {
+      const sent = await refsOf(F.query(F.collection(c.ref, 'messages'), F.where('from', '==', uid)));
+      if (sent.length) { await erase(sent); await F.updateDoc(c.ref, { last:'🗑️' }).catch(console.error); }
+    }
+    await erase([...await refsOf(of('days', 'from')), ...await refsOf(of('calls', 'from')), ...await refsOf(of('calls', 'to'))]);
+    for (const d of (await F.getDocs(col('items'))).docs)
+      await erase([...Array.from({ length:d.data().parts || 0 }, (_, n) => F.doc(d.ref, 'parts', String(n))), d.ref]);
+    const key = (await F.getDoc(at('private', 'info'))).data()?.phoneKey;
+    await erase([...(key ? [F.doc(db, 'phones', key)] : []), ...await refsOf(col('blocked')), F.doc(db, 'joins', uid)]);
+    await erase([at('private', 'info'), at('private', 'people')]);
+    const profile = await F.getDoc(at());
+    if (profile.exists()) await erase([at(), F.doc(db, 'usernames', profile.data().username)]);
+  }
+  async function eraseLocal(uid, everything) {
+    const wipe = async (name, box, opts, fn) => { try { await openDb(name, box, opts)('readwrite', fn); } catch (e) { console.error(e); } };
+    await wipe('amar-sync', 'state', undefined, s => everything ? s.clear() : s.delete(uid));
+    try {
+      if (everything) localStorage.clear(); else Object.keys(localStorage).filter(k => k.endsWith('_' + uid)).forEach(k => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch (e) { console.error(e); }
+    if (!everything) return;
+    await store('readwrite', s => s.clear());
+    await wipe('daily-alarm', 'alarms', { keyPath:'id' }, s => s.clear()); await wipe('daily-books', 'books', { keyPath:'id' }, s => s.clear());
+  }
+  $('delForm').onsubmit = async e => {
+    e.preventDefault(); if (busy || !auth?.currentUser) return;
+    if ($('delWord').value.trim().toUpperCase() !== 'DELETE') { $('delMsg').textContent = t('xType'); return; }
+    const user = auth.currentUser, everything = $('delLocal').checked; let started = false;
+    busy = true; $('delGo').disabled = $('delNo').disabled = true;
+    try {
+      if (google()) await F.reauthenticateWithPopup(user, new F.GoogleAuthProvider());
+      else await F.reauthenticateWithCredential(user, F.EmailAuthProvider.credential(user.email, $('delPass').value));
+      $('delMsg').textContent = t('xBusy'); started = true;
+      if (call) endCall(); stops.forEach(f => f()); stops = [];
+      await eraseCloud(user.uid); await F.deleteUser(user); await eraseLocal(user.uid, everything);
+      alert(t('xDone')); location.hash = ''; location.reload();
+    } catch (err) {
+      console.error(err); alert(started ? t('xHalf') + '\n\n' + (err.code || err.message) : t('xBad'));
+      if (started) location.reload();
+    }
+    busy = false; $('delGo').disabled = $('delNo').disabled = false;
+  };
+  const paintX = paint;
+  paint = () => { paintX(); $('delCard').hidden = !me; $('delNumber').hidden = !prof; };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
