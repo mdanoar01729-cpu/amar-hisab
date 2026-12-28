@@ -2416,6 +2416,81 @@ if ($('alForm')) {
     if (/^#islam(\/|$)/.test(location.hash)) safe(show)();
   };
 } 
+
+  /* ---------- Quran audio ---------- */
+{
+  Object.assign(T, {
+    qari:['কারী', 'Reciter'], qPlay:['এই আয়াত শুনুন', 'Play this ayah'], qAll:['পুরো সূরা শুনুন', 'Play whole surah'], qStop:['থামান', 'Stop'],
+    qSpeed:['গতি', 'Speed'], qSlow:['ধীরে', 'Slow'], qNormal:['স্বাভাবিক', 'Normal'], qRepeat:['প্রতি আয়াত কতবার', 'Repeat each ayah'],
+    qFail:['তিলাওয়াত চালানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Could not play the recitation. Check your internet and try again.']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .qtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+    .qbtn{width:44px;height:44px;padding:0;border-radius:50%;background:#dcebe7;color:#0b4f4a;display:grid;place-items:center;flex:none}
+    html.dark .qbtn{background:#24403b;color:#bfe9df}
+    #ayahs .card.qnow{box-shadow:inset 4px 0 #0f9d8f}
+    .qset{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qset label:first-child{grid-column:1/-1}.qset select{margin:3px 0 0}</style>`);
+  $('ayahs').insertAdjacentHTML('beforebegin', `<div class="card"><div class="qset">
+    <label><small data-t="qari"></small><select id="qReader"><option value="ar.husary">Mahmoud Khalil Al-Husary</option><option value="ar.alafasy">Mishary Alafasy</option><option value="ar.abdurrahmaansudais">Abdurrahman As-Sudais</option><option value="ar.mahermuaiqly">Maher Al Muaiqly</option></select></label>
+    <label><small data-t="qSpeed"></small><select id="qRate"><option value="0.75" data-t="qSlow"></option><option value="1" data-t="qNormal" selected></option></select></label>
+    <label><small data-t="qRepeat"></small><select id="qTimes"><option>1</option><option>2</option><option>3</option><option>5</option></select></label></div>
+    <div class="btns"><button id="qSurah" type="button" style="width:100%"></button></div></div>`);
+
+  const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h4v14H7zM13 5h4v14h-4z';
+  const audio = new Audio(); audio.preload = 'auto';
+  let now = -1, whole = false, left = 0, turn = 0;
+  const cards = () => [...$('ayahs').querySelectorAll(':scope > .card')];
+  if ([...$('qReader').options].some(o => o.value === pref.get('qReader'))) $('qReader').value = pref.get('qReader');
+
+  function draw() {
+    cards().forEach((c, i) => {
+      const on = i === now; c.classList.toggle('qnow', on);
+      const b = c.querySelector('.qbtn'); if (!b) return;
+      b.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${on ? PAUSE : PLAY}"/></svg>`;
+      b.setAttribute('aria-label', t(on ? 'qStop' : 'qPlay'));
+    });
+    $('qSurah').textContent = t(whole ? 'qStop' : 'qAll');
+  }
+  function stop() { turn++; audio.pause(); now = -1; whole = false; draw(); }
+  async function start(i) {
+    const mine = ++turn, n = $('surah').value; audio.pause();
+    now = i; left = Number($('qTimes').value) - 1; draw();
+    cards()[i]?.scrollIntoView({ block:'nearest', behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    try {
+      const a = (await quranLoad(`surah/${n}/${$('qReader').value}`)).ayahs[i]; if (mine !== turn) return;
+      const links = [a.audio, ...(a.audioSecondary || [])].filter(Boolean).map(u => u.replace(/^http:/, 'https:'));
+      for (let k = 0; k < links.length; k++) {
+        try { audio.src = links[k]; audio.playbackRate = Number($('qRate').value); await audio.play(); return; }
+        catch (e) { if (mine !== turn) return; if (k === links.length - 1) throw e; }
+      }
+      throw new Error('no audio');
+    } catch (e) { console.error(e); if (mine === turn) { stop(); alert(t('qFail')); } }
+  }
+  audio.onended = () => {
+    if (left > 0) { left--; audio.currentTime = 0; audio.play().catch(console.error); return; }
+    if (whole && now + 1 < cards().length) start(now + 1); else stop();
+  };
+  $('qSurah').onclick = () => { if (whole) return stop(); if (!cards().length) return; whole = true; start(0); };
+  $('qReader').onchange = () => { pref.set('qReader', $('qReader').value); stop(); };
+  $('qRate').onchange = () => { audio.playbackRate = Number($('qRate').value); };
+
+  function addButtons() {
+    if (now >= 0 || whole) stop();
+    cards().forEach((c, i) => {
+      if (c.querySelector('.qbtn')) return;
+      const number = c.querySelector('small'), top = el('div', { className:'qtop' });
+      const b = el('button', { type:'button', className:'qbtn', onclick:() => { if (now === i) return stop(); whole = false; start(i); } });
+      number.before(top); top.append(number, b);
+    });
+    draw();
+  }
+  new MutationObserver(addButtons).observe($('ayahs'), { childList:true });
+  addButtons();
+  addEventListener('hashchange', () => { if (location.hash !== '#quran' && now >= 0) stop(); });
+  const ring1 = ring, applyQ = applyLang;
+  ring = async d => { if (now >= 0) stop(); return ring1(d); };
+  applyLang = () => { applyQ(); draw(); };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
