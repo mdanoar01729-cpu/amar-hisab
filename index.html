@@ -1655,6 +1655,31 @@ function muted(uid) { return !!links[uid]?.mute; }
   /* Chat attachment */
   $('clip').onclick = () => openMenu($('msgFile'), 'all');
 } 
+
+  /* ---------- Fingerprint first ---------- */
+if ($('fingerUse')) {
+  T.orPin = ['অথবা PIN দিন', 'Or enter your PIN'];
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #fingerUse{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;background:#e6f1ee;color:#0f766e;font-size:46px;line-height:1.1}
+    #fingerUse span{font-size:15px}
+    #orPin{margin:14px 0 8px;text-align:center}
+  </style>`);
+  const box = $('fingerUse').parentElement;
+  $('lockForm').prepend(box);
+  box.insertAdjacentHTML('afterend', '<p id="orPin"><small data-t="orPin"></small></p>');
+  const draw = () => { $('orPin').hidden = $('fingerUse').hidden; $('lockTitle').hidden = !$('fingerUse').hidden; };
+  new MutationObserver(draw).observe($('fingerUse'), { attributes:true, attributeFilter:['hidden'] });
+  draw();
+
+  if (!$('lock').hidden && !$('fingerUse').hidden) {
+    $('lockPin').blur();
+    /* Ask once by itself; stay quiet if the phone does not allow it */
+    const quiet = new MutationObserver(() => { quiet.disconnect(); $('lockMsg').textContent = ''; });
+    quiet.observe($('lockMsg'), { childList:true });
+    $('lockForm').addEventListener('submit', () => quiet.disconnect(), true);
+    setTimeout(() => { if (!$('lock').hidden) $('fingerUse').click(); }, 300);
+  }
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
