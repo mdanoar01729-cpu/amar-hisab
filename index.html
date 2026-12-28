@@ -924,6 +924,93 @@ send = async (...a) => {
   };
   if (pref.get('pin')) showLock('open');
 }
+
+/* ---------- Photo menu ---------- */
+{
+  Object.assign(T, {
+    more:['আরও অপশন', 'More options'], camera:['ক্যামেরা', 'Camera'], upload:['ছবি আপলোড', 'Upload photos'],
+    drive:['Drive / ফাইল থেকে আনুন', 'From Drive / Files'], snap:['ছবি তুলুন', 'Take photo'],
+    photoHint:['ছবি যোগ করতে ওপরের ⋮ চাপুন', 'Tap ⋮ above to add photos'],
+    noCamera:['এই ডিভাইসে ক্যামেরা পাওয়া যায়নি।', 'No camera was found on this device.'],
+    onlyImages:['শুধু ছবি বেছে নিন।', 'Please choose image files only.']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .popwrap{position:relative;display:flex;justify-content:flex-end}
+    .dots{width:42px;height:38px;padding:0;font-size:22px;background:#dcebe7;color:#0b4f4a}
+    .pop{position:absolute;z-index:4;top:42px;right:0;min-width:130px;padding:6px;background:#fff;border-radius:11px;box-shadow:0 6px 24px #0004}
+    .pop button{display:block;width:100%;margin:0;padding:11px;text-align:left;background:none;color:#17302d;white-space:nowrap}
+    .pop button.del{color:#96271b}
+    #photoList .card{padding:8px}
+    #photoList .popwrap{margin-top:6px}
+    #camBox video{display:block;max-width:100%;max-height:70vh;border-radius:8px;background:#000}
+  </style>`);
+
+  const closePops = keep => document.querySelectorAll('.pop').forEach(p => { if (p !== keep) p.hidden = true; });
+  document.addEventListener('click', () => closePops());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePops(); });
+  function dots(...buttons) {
+    const pop = el('div', { className:'pop', hidden:true }, ...buttons);
+    const b = el('button', { type:'button', className:'dots', textContent:'⋮' });
+    b.dataset.a = 'more'; b.setAttribute('aria-label', t('more'));
+    b.onclick = e => { e.stopPropagation(); closePops(pop); pop.hidden = !pop.hidden; };
+    return el('div', { className:'popwrap' }, b, pop);
+  }
+
+  /* Add photos */
+  async function addPics(files) {
+    const pics = [...files].filter(f => f.type.startsWith('image/'));
+    if (files.length && !pics.length) return alert(t('onlyImages'));
+    for (const file of pics) await save({ id:newId(), type:'photo', name:file.name, file, created:Date.now() });
+    await refresh();
+  }
+  const picker = props => {
+    const i = el('input', { type:'file', hidden:true, ...props });
+    i.onchange = safe(async () => { const files = [...i.files]; i.value = ''; await addPics(files); });
+    $('v-photo').append(i); return i;
+  };
+  const camIn = picker({ accept:'image/*' }); camIn.setAttribute('capture', 'environment');
+  const driveIn = picker({ multiple:true });
+
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="camBox"><video id="camView" autoplay playsinline muted></video>
+    <div class="btns"><button id="camSnap" type="button" data-t="snap"></button><button id="camClose" type="button" class="del" data-t="close"></button></div></dialog>`);
+  let camStream = null;
+  $('camClose').onclick = () => $('camBox').close();
+  $('camBox').onclose = () => { camStream?.getTracks().forEach(x => x.stop()); camStream = null; $('camView').srcObject = null; };
+  $('camSnap').onclick = safe(async () => {
+    const v = $('camView'); if (!v.videoWidth) return;
+    const c = el('canvas', { width:v.videoWidth, height:v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
+    $('camBox').close(); await addPics([new File([blob], `photo-${Date.now()}.jpg`, { type:'image/jpeg' })]);
+  });
+  async function openCamera() {
+    if (matchMedia('(pointer:coarse)').matches) return camIn.click();
+    try { camStream = await navigator.mediaDevices.getUserMedia({ video:true }); }
+    catch (e) { if (e.name === 'NotFoundError') return alert(t('noCamera')); throw e; }
+    $('camView').srcObject = camStream; $('camBox').showModal();
+  }
+
+  const option = (key, icon, onclick) => {
+    const s = el('span'); s.dataset.t = key;
+    return el('button', { type:'button', onclick:safe(onclick) }, icon + ' ', s);
+  };
+  const title = $('v-photo').querySelector('h2'), top = el('div', { className:'row' });
+  title.before(top); title.className = 'grow';
+  top.append(title, dots(
+    option('camera', '📷', openCamera),
+    option('upload', '⬆️', () => $('photoIn').click()),
+    option('drive', '📁', () => driveIn.click())
+  ));
+  $('photoIn').closest('.card').hidden = true;
+  $('photoList').insertAdjacentHTML('beforebegin', '<p id="photoHint" data-t="photoHint"></p>');
+
+  /* Share and delete under each photo */
+  function tidy() {
+    $('photoHint').hidden = !!$('photoList').children.length;
+    document.querySelectorAll('#photoList > .card > .btns').forEach(b => b.replaceWith(dots(...b.children)));
+  }
+  new MutationObserver(tidy).observe($('photoList'), { childList:true });
+  tidy();
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
