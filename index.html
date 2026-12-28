@@ -1477,6 +1477,96 @@ function muted(uid) { return !!links[uid]?.mute; }
   };
   setInterval(() => { if (!document.hidden && me) safe(drawDays)(); }, 300000);
 }
+
+/* ---------- Clean look and icons ---------- */
+{
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    body,button,input,select{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali","Nirmala UI",sans-serif}
+    *{font-weight:400!important}
+    body{background:#f4f6f5;color:#111b1a;font-size:16px}
+    h2{font-size:22px}h3{font-size:14px;color:#5b6b68;margin:14px 2px 6px}
+    small{font-size:13px;color:#667774}
+    .bar a{font-size:20px}
+    .card{border-radius:12px}
+    button{border-radius:10px}
+    .ico{width:1.3em;height:1.3em;vertical-align:-.3em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    #tiles button{padding:16px 6px 13px;border-radius:14px;font-size:14px}
+    #tiles span{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 9px;border-radius:16px;color:#fff;font-size:22px;background:#0f766e}
+    #tiles button:nth-child(1) span{background:#1877d2}
+    #tiles button:nth-child(2) span{background:#16834a}
+    #tiles button:nth-child(3) span{background:#b83a7a}
+    #tiles button:nth-child(4) span{background:#c2570c}
+    #tiles button:nth-child(5) span{background:#4a5568}
+    #tiles button:nth-child(6) span{background:#0f766e}
+    #tiles button:nth-child(7) span{background:#6d4bc3}
+    #menu button{font-size:16px;padding:13px 10px}
+    #menu button span{margin-right:12px;color:#0f766e;font-size:18px}
+    #sheet button .ico{margin-right:8px}
+    #chatList{background:#fff;border-radius:12px;overflow:hidden}
+    #chatList .person{margin:0;border-radius:0;padding:11px 13px;border-bottom:1px solid #edf1f0}
+    #chatList .person:last-child{border-bottom:0}
+    #chatList .person .face{width:52px;height:52px}
+    #chatList .person .grow{line-height:1.45}
+    #chatList .person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #chatList .person br{display:none}
+    #msgs{gap:5px;padding:8px 4px}
+    .msg{padding:8px 12px;border-radius:18px 18px 18px 5px;font-size:15.5px;line-height:1.4;box-shadow:0 1px 1px #0000000f}
+    .msg.mine{background:#d3f0e6;color:#10201d;border-radius:18px 18px 5px 18px}
+    .msgdots{opacity:.55}
+    #sendForm{align-items:center}
+    #sendForm input{border-radius:22px;padding:11px 16px}
+    #sendForm button{border-radius:22px}
+    #clip{width:44px;height:44px;padding:0;flex:none}
+    #audioBtn,#videoBtn{width:42px;height:42px;padding:0;border-radius:50%;background:#e6f1ee;color:#0f766e}
+  </style>`);
+
+  const PATHS = {
+    '💬':'M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.5-5.3A8.5 8.5 0 1 1 21 12z',
+    '✅':'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 12l2.5 2.5 4.5-5',
+    '🖼':'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 17l5-5 4 4 3-3 4 4M15.5 8.5h.01',
+    '📄':'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
+    '💻':'M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14',
+    '📖':'M12 6.5C10 5 7 4.5 3 5v13.5c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5V20',
+    '💾':'M7 18a4.5 4.5 0 0 1-.5-8.97A6 6 0 0 1 18 10.5a3.8 3.8 0 0 1 0 7.5M12 20v-8M9 14.5l3-3 3 3',
+    '🏠':'M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM9.5 20.5V14h5v6.5',
+    '👤':'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
+    '👥':'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 5.5',
+    '📞':'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
+    '🎥':'M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM16 10.5l6-3.5v10l-6-3.5',
+    '📎':'M21 11.5l-8.8 8.8a5.5 5.5 0 0 1-7.8-7.8l8.9-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.8a1.8 1.8 0 0 1-2.6-2.6l8.2-8.1',
+    '🔍':'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20.5 20.5L16 16',
+    '⬇':'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4.5 20h15',
+    '⬆':'M12 16V5M7.5 9.5L12 5l4.5 4.5M4.5 20h15',
+    '⭐':'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
+    '🔔':'M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2.3 2.3 0 0 0 4 0',
+    '🔕':'M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2.3 2.3 0 0 0 4 0M3.5 3.5l17 17',
+    '🗑':'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5',
+    '🚫':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.7 5.7l12.6 12.6',
+    '📋':'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM4.5 15.5v-11h11',
+    '🔒':'M7 11h10a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
+    '👆':'M5.5 13v-2a6.5 6.5 0 0 1 13 0v2M9 20c-1-2-1.2-4-1.2-6v-3a4.2 4.2 0 0 1 8.4 0c0 3.5 0 6-1 9M12 11v3c0 2.5.2 4.5-.4 7',
+    '⚙':'M4 7h9M17 7h3M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 17h3M11 17h9M9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    '📷':'M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+    '📁':'M4 6.5h5l2 2.5h9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z',
+    '🌐':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18'
+  };
+  const find = new RegExp('^\\s*(' + Object.keys(PATHS).join('|') + ')\\uFE0F?', 'u');
+  function icon(key) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', PATHS[key]); s.append(p); return s;
+  }
+  function swap(node) {
+    if (node.nodeType === 1) { if (node.namespaceURI !== 'http://www.w3.org/2000/svg') [...node.childNodes].forEach(swap); return; }
+    if (node.nodeType !== 3) return;
+    const p = node.parentElement;
+    if (!p || !p.closest('button, #showPhone') || p.closest('#banner, .strip, .person b, .person small')) return;
+    let m;
+    while ((m = node.data.match(find))) { node.before(icon(m[1])); node.data = node.data.slice(m[0].length); }
+  }
+  swap(document.body);
+  new MutationObserver(list => list.forEach(x => x.addedNodes.forEach(swap))).observe(document.body, { childList:true, subtree:true });
+}  
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
