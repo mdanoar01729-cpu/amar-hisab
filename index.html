@@ -760,6 +760,171 @@ send = async (...a) => {
     }, fail));
   };
 }
+  /* ---------- PIN, notification, admin ---------- */
+{
+  Object.assign(T, {
+    pin:['PIN লক', 'PIN lock'], pinOn:['PIN চালু করুন', 'Turn on PIN'], pinOff:['PIN বন্ধ করুন', 'Turn off PIN'],
+    pinEnter:['PIN দিন', 'Enter PIN'], pinNew:['৪-৬ সংখ্যার নতুন PIN দিন', 'Choose a 4-6 digit PIN'], pinAgain:['PIN আবার দিন', 'Enter it again'],
+    pinBad:['PIN মেলেনি', 'PIN does not match'], pinWait:['অনেকবার ভুল হয়েছে। ৩০ সেকেন্ড পরে চেষ্টা করুন।', 'Too many tries. Try again in 30 seconds.'],
+    ok:['ঠিক আছে', 'OK'], forgot:['PIN ভুলে গেছেন? Google দিয়ে খুলুন', 'Forgot PIN? Unlock with Google'],
+    notify:['নোটিফিকেশন চালু করুন', 'Turn on notifications'], notifyOn:['নোটিফিকেশন চালু আছে', 'Notifications are on'],
+    notifyNo:['ব্রাউজারের সেটিংস থেকে নোটিফিকেশন Allow করুন', 'Allow notifications in your browser settings'],
+    newMsg:['নতুন মেসেজ', 'New message'], receive:['রিসিভ', 'Receive'], decline:['কেটে দিন', 'Decline'],
+    admin:['অ্যাডমিন', 'Admin'], total:['মোট ইউজার', 'Total users'], joined:['যোগ দিয়েছেন', 'Joined']
+  });
+  const addCard = html => $('outCard') ? $('outCard').insertAdjacentHTML('beforebegin', html) : $('v-profile').insertAdjacentHTML('beforeend', html);
+  addCard(`<div class="card btns"><button id="pinBtn" type="button" class="soft"></button>
+    <button id="notifyBtn" type="button" class="soft"></button>
+    <button id="adminBtn" type="button" class="soft" data-t="admin" hidden></button></div>`);
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<section id="v-admin" hidden><h2 data-t="admin"></h2><div class="card" id="adminTotal"></div><div id="adminList"></div></section>');
+  document.body.insertAdjacentHTML('beforeend', `
+    <button id="banner" type="button" hidden style="position:fixed;z-index:15;top:12px;left:12px;right:12px;max-width:520px;margin:auto;background:#fff;color:#17302d;text-align:left;box-shadow:0 6px 24px #0005"></button>
+    <div id="lock" hidden style="position:fixed;inset:0;z-index:18;background:#0b4f4a;display:grid;place-items:center;padding:20px">
+      <form id="lockForm" class="card" style="width:100%;max-width:340px"><h2 id="lockTitle"></h2>
+        <input id="lockPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" aria-label="PIN" required>
+        <p id="lockMsg" role="alert"></p><div class="btns"><button data-t="ok"></button>
+        <button id="lockCancel" type="button" class="del" data-t="cancel"></button>
+        <button id="lockForgot" type="button" class="soft" data-t="forgot"></button></div></form></div>`);
+
+  /* PIN */
+  let mode = 'open', firstPin = '', hiddenAt = 0;
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  async function hashPin(pin, salt) {
+    const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt:enc.encode(salt), iterations:200000 }, key, 256));
+  }
+  function inertAll(on) { document.querySelectorAll('header, main, #menu').forEach(x => x.inert = on); }
+  function showLock(m, msg = '') {
+    mode = m; $('lock').hidden = false; inertAll(true); $('lockPin').value = '';
+    $('lockTitle').textContent = t({ set:'pinNew', again:'pinAgain' }[m] || 'pinEnter'); $('lockMsg').textContent = msg;
+    $('lockCancel').hidden = m === 'open'; $('lockForgot').hidden = m !== 'open'; $('lockPin').focus();
+  }
+  function hideLock() { $('lock').hidden = true; inertAll(false); firstPin = ''; paintCards(); }
+  $('lockCancel').onclick = hideLock;
+  $('lockForm').onsubmit = safe(async e => {
+    e.preventDefault(); const v = $('lockPin').value;
+    if (mode === 'set') { firstPin = v; return showLock('again'); }
+    if (mode === 'again') {
+      if (v !== firstPin) return showLock('set', t('pinBad'));
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      pref.set('pin', JSON.stringify({ salt, hash:await hashPin(v, salt) })); return hideLock();
+    }
+    if (Date.now() < Number(pref.get('pinWait'))) return showLock(mode, t('pinWait'));
+    const p = JSON.parse(pref.get('pin'));
+    if (await hashPin(v, p.salt) === p.hash) { pref.set('pinBad', '0'); if (mode === 'off') pref.set('pin', ''); return hideLock(); }
+    const bad = Number(pref.get('pinBad')) + 1; pref.set('pinBad', String(bad % 5));
+    if (bad >= 5) pref.set('pinWait', String(Date.now() + 30000));
+    showLock(mode, t(bad >= 5 ? 'pinWait' : 'pinBad'));
+  });
+  $('lockForgot').onclick = safe(async () => {
+    if (!me) return alert(t('loginHelp'));
+    await F.reauthenticateWithPopup(me, new F.GoogleAuthProvider()); pref.set('pin', ''); hideLock();
+  });
+  $('pinBtn').onclick = () => showLock(pref.get('pin') ? 'off' : 'set');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (pref.get('pin') && !call && $('lock').hidden && Date.now() - hiddenAt > 60000) showLock('open');
+  });
+
+  /* Notification */
+  const canNotify = () => 'Notification' in window && Notification.permission === 'granted';
+  const getReg = async () => navigator.serviceWorker?.getRegistration();
+  async function notify(title, options) {
+    if (!canNotify()) return;
+    const r = await getReg(); if (r) await r.showNotification(title, { icon:'icon.svg', vibrate:[300, 150, 300], ...options });
+  }
+  $('notifyBtn').onclick = safe(async () => {
+    if ('Notification' in window) await Notification.requestPermission();
+    paintCards(); if (!canNotify()) alert(t('notifyNo'));
+  });
+  let bannerTimer;
+  function banner(uid, p, text) {
+    $('banner').replaceChildren(el('b', { textContent:p.name }), el('br'), el('span', { textContent:text }));
+    $('banner').onclick = () => { $('banner').hidden = true; go('chat/' + uid); };
+    $('banner').hidden = false; clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('banner').hidden = true, 6000);
+  }
+  const told = new Set();
+  async function newMessage(c) {
+    const mine = me?.uid, uid = c.members.find(x => x !== mine); if (!mine) return;
+    const s = await F.getDocs(F.query(F.collection(db, 'chats', chatId(uid), 'messages'), F.orderBy('at', 'desc'), F.limit(1)));
+    const d = s.docs[0]; if (!d || me?.uid !== mine || d.data().from === mine || told.has(d.id)) return;
+    told.add(d.id); if (peer === uid && !document.hidden) return;
+    const p = await person(uid), text = d.data().text || c.last;
+    if (!document.hidden) banner(uid, p, text);
+    else await notify(p.name, { body:pref.get('pin') ? t('newMsg') : text, tag:'msg-' + uid, renotify:true, data:{ hash:'chat/' + uid } });
+  }
+
+  /* Incoming call */
+  let tone, audio;
+  function stopRing() {
+    clearInterval(tone); tone = null;
+    getReg().then(r => r?.getNotifications({ tag:'call' })).then(n => n?.forEach(x => x.close())).catch(console.error);
+  }
+  function beep() {
+    try {
+      audio ||= new AudioContext(); audio.resume().catch(() => {});
+      const o = audio.createOscillator(), g = audio.createGain(); g.gain.value = .15; o.frequency.value = 620;
+      o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .7);
+    } catch (e) { console.error(e); }
+  }
+  const ring0 = ring, end0 = endCall;
+  ring = async d => {
+    await ring0(d); if (call?.ref?.id !== d.id || $('accept').hidden) return;
+    clearInterval(tone); beep(); tone = setInterval(beep, 1800);
+    if (document.hidden) await notify($('callName').textContent, { body:t('incoming'), tag:'call', renotify:true, requireInteraction:true, data:{ call:d.id },
+      actions:[{ action:'accept', title:t('receive') }, { action:'decline', title:t('decline') }] });
+  };
+  endCall = tell => { stopRing(); end0(tell); };
+  $('accept').addEventListener('click', stopRing);
+  navigator.serviceWorker?.addEventListener('message', e => {
+    const m = e.data || {};
+    if (m.call) {
+      if (call?.ref?.id !== m.call || $('accept').hidden) return;
+      if (m.action === 'accept') $('accept').click(); else if (m.action === 'decline') endCall();
+    } else if (m.hash) go(m.hash);
+  });
+
+  /* Admin */
+  let admin = false;
+  $('adminBtn').onclick = () => go('admin');
+  async function loadAdmin() {
+    $('adminList').replaceChildren(); $('adminTotal').textContent = '—'; if (!admin) return;
+    const col = F.collection(db, 'joins');
+    const [count, s] = await Promise.all([F.getCountFromServer(col), F.getDocs(F.query(col, F.orderBy('at', 'desc'), F.limit(100)))]);
+    const rows = await Promise.all(s.docs.map(async d => {
+      const p = await person(d.id), when = d.data().at.toDate().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB');
+      return el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }),
+        el('div', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:`@${p.username} | ${t('joined')}: ${when}` })));
+    }));
+    $('adminTotal').textContent = `${t('total')}: ${count.data().count}`; $('adminList').replaceChildren(...rows);
+  }
+  const routeA = route;
+  route = () => { routeA(); if (location.hash === '#admin') safe(loadAdmin)(); };
+
+  function paintCards() {
+    $('pinBtn').textContent = '🔒 ' + t(pref.get('pin') ? 'pinOff' : 'pinOn');
+    $('notifyBtn').textContent = '🔔 ' + t(canNotify() ? 'notifyOn' : 'notify');
+    $('adminBtn').hidden = !me || !admin;
+  }
+  const paintA = paint, listenA = listen;
+  paint = () => { if (!me) admin = false; paintA(); paintCards(); };
+  listen = () => {
+    listenA(); const u = me; let first = true;
+    stops.push(F.onSnapshot(F.query(F.collection(db, 'chats'), F.where('members', 'array-contains', u.uid)), s => {
+      if (first) { first = false; return; }
+      for (const c of s.docChanges()) if (c.type !== 'removed' && !c.doc.metadata.hasPendingWrites) newMessage(c.doc.data()).catch(console.error);
+    }, fail));
+    safe(async () => {
+      const ref = F.doc(db, 'joins', u.uid);
+      if (!(await F.getDoc(ref)).exists()) await F.setDoc(ref, { at:F.Timestamp.fromDate(new Date(u.metadata.creationTime)) });
+      const ok = (await F.getDoc(F.doc(db, 'admins', u.uid))).exists();
+      if (me === u) { admin = ok; paintCards(); if (location.hash === '#admin') await loadAdmin(); }
+    })();
+  };
+  if (pref.get('pin')) showLock('open');
+}
+  
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
 const menu = open => { $('menu').hidden = $('shade').hidden = !open; };
