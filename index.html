@@ -1337,6 +1337,146 @@ function muted(uid) { return !!links[uid]?.mute; }
   const paintM = paint;
   paint = () => { paintM(); icon.hidden = !prof; };
 }
+
+  /* ---------- Day and highlights ---------- */
+{
+  Object.assign(T, {
+    days:['ডে', 'Day'], yourDay:['আপনার ডে', 'Your day'], addDay:['ডে দিন', 'Add to your day'],
+    dayText:['কিছু লিখুন', 'Write something'], dayPhoto:['ছবি (না দিলেও চলবে)', 'Photo (optional)'], share24:['২৪ ঘণ্টার জন্য শেয়ার', 'Share for 24 hours'],
+    dayEmpty:['ছবি দিন অথবা কিছু লিখুন।', 'Add a photo or write something.'],
+    highlights:['হাইলাইট', 'Highlights'], keepHigh:['হাইলাইটে রাখুন', 'Add to highlights'], dropHigh:['হাইলাইট থেকে সরান', 'Remove highlight'],
+    next:['পরেরটি', 'Next'], prev:['আগেরটি', 'Previous']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px}
+    .strip button{flex:0 0 82px;width:82px;padding:4px 2px;background:none;color:#17302d;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .strip img,.strip i{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 5px;border-radius:50%;object-fit:cover;border:3px solid #b9c9c5;background:#0b4f4a;color:#fff;font-style:normal;font-size:25px}
+    .strip .new img,.strip .new i{border-color:#f2a93b}
+    #dayView{position:fixed;inset:0;z-index:14;background:#08211f;color:#fff;display:flex;flex-direction:column;gap:10px;padding:14px}
+    #dayBody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+    #dayBody img{max-width:100%;min-height:0;flex:0 1 auto;object-fit:contain;border-radius:12px}
+    #dayBody p{margin:0;font-size:20px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+    #dayView small{color:#cfe0dc}
+  </style>`);
+  document.body.insertAdjacentHTML('beforeend', `
+    <dialog id="dayBox"><form id="dayForm"><h2 data-t="addDay"></h2>
+      <label><span data-t="dayPhoto"></span><input id="dayPic" type="file" accept="image/*"></label>
+      <input id="dayText" data-p="dayText" maxlength="300">
+      <label class="row"><input id="dayHigh" type="checkbox"><span data-t="keepHigh"></span></label>
+      <div class="btns"><button id="dayPost" data-t="share24"></button><button id="dayCancel" type="button" class="del" data-t="cancel"></button></div></form></dialog>
+    <div id="dayView" hidden><div class="row"><img id="dayFace" class="face" alt=""><div class="grow"><b id="dayName"></b><br><small id="dayTime"></small></div>
+      <button id="dayClose" type="button" class="soft" data-a="close">✕</button></div>
+      <div id="dayBody"></div>
+      <div class="btns" id="dayTools"><button id="dayStar" type="button" class="soft"></button><button id="dayDel" type="button" class="del" data-t="del"></button></div>
+      <div class="row"><button id="dayPrev" type="button" class="soft" data-t="prev"></button><span class="grow"></span><button id="dayNext" type="button" data-t="next"></button></div></div>`);
+
+  /* Move things around */
+  const chatHead = $('chatList').previousElementSibling; if (chatHead) chatHead.hidden = true;
+  const firstHead = $('contactList') ? $('contactList').previousElementSibling : $('chatList');
+  firstHead.insertAdjacentHTML('beforebegin', '<h3 data-t="days"></h3><div id="dayList" class="strip"></div>');
+  $('msgs').insertAdjacentHTML('beforebegin', '<div id="peerHigh" hidden><small data-t="highlights"></small><div class="strip"></div></div>');
+  if ($('outCard')) {
+    $('syncCard').insertAdjacentHTML('beforebegin', '<div class="card" id="myHigh"><b data-t="highlights"></b><div class="strip"></div></div>');
+    const card = el('div', { className:'card' }, $('blockedPeople').previousElementSibling, $('blockedPeople'));
+    $('outCard').before(card);
+  }
+
+  const DAY = 86400000;
+  let own = [], theirs = [], showing = [], pos = 0, turn = 0;
+  let seen = new Set(); try { seen = new Set(JSON.parse(pref.get('daySeen') || '[]')); } catch {}
+  const fresh = d => Date.now() - d.at.toMillis() < DAY;
+  const contact = uid => (links[uid]?.added ?? chats.some(c => c.members.includes(uid))) && !blocked.has(uid);
+  const contactIds = () => [...new Set([...Object.keys(links), ...chats.map(c => c.members.find(x => x !== me.uid))])].filter(contact);
+  const byTime = (a, b) => a.at.toMillis() - b.at.toMillis();
+  const goodPic = s => /^data:image\/jpeg;base64,/.test(s || '');
+  const thumb = d => goodPic(d.img) ? el('img', { src:d.img, alt:'' }) : el('i', { textContent:'Aa' });
+  const highRow = list => list.map((d, i) => el('button', { type:'button', onclick:() => openDay(list, i) }, thumb(d), d.text || d.at.toDate().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB')));
+
+  function drawPeer() {
+    const list = peer && contact(peer) ? theirs.filter(d => d.from === peer && d.hl).sort(byTime) : [];
+    $('peerHigh').hidden = !list.length; $('peerHigh').querySelector('.strip').replaceChildren(...highRow(list));
+  }
+  async function drawDays() {
+    const my = ++turn;
+    if (!me || !prof) { $('dayList').replaceChildren(); return; }
+    const mine = own.filter(fresh).sort(byTime), groups = new Map();
+    for (const d of theirs.filter(x => fresh(x) && contact(x.from)).sort(byTime)) groups.set(d.from, [...(groups.get(d.from) || []), d]);
+    const people = await Promise.all([...groups].map(async ([uid, list]) => ({ list, p:await person(uid) })));
+    if (my !== turn) return;
+    people.sort((a, b) => b.list.at(-1).at.toMillis() - a.list.at(-1).at.toMillis());
+    const add = el('button', { type:'button', onclick:() => $('dayBox').showModal() }, el('i', { textContent:'+' }), t('addDay'));
+    const cells = [add];
+    if (mine.length) cells.push(el('button', { type:'button', className:'new', onclick:() => openDay(mine, 0) }, el('img', { src:face(prof), alt:'' }), t('yourDay')));
+    for (const { list, p } of people) {
+      const start = list.findIndex(d => !seen.has(d.id));
+      cells.push(el('button', { type:'button', className:start < 0 ? '' : 'new', onclick:() => openDay(list, Math.max(0, start)) }, el('img', { src:face(p), alt:'' }), p.name));
+    }
+    $('dayList').replaceChildren(...cells);
+    if ($('myHigh')) {
+      const high = own.filter(d => d.hl).sort(byTime);
+      $('myHigh').hidden = !high.length; $('myHigh').querySelector('.strip').replaceChildren(...highRow(high));
+    }
+    drawPeer();
+  }
+
+  /* Viewer */
+  const closeDay = () => { $('dayView').hidden = true; showing = []; safe(drawDays)(); };
+  async function openDay(list, i) {
+    showing = list; pos = i; const d = list[i]; if (!d) return closeDay();
+    const mine = d.from === me.uid, p = mine ? prof : await person(d.from); if (showing[pos] !== d) return;
+    $('dayFace').src = face(p); $('dayName').textContent = p.name;
+    $('dayTime').textContent = d.at.toDate().toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle:'medium', timeStyle:'short' });
+    const body = []; if (goodPic(d.img)) body.push(el('img', { src:d.img, alt:'' })); if (d.text) body.push(el('p', { textContent:d.text }));
+    $('dayBody').replaceChildren(...body);
+    $('dayTools').hidden = !mine; $('dayStar').textContent = '⭐ ' + t(d.hl ? 'dropHigh' : 'keepHigh');
+    $('dayPrev').disabled = i === 0; $('dayView').hidden = false;
+    if (!mine) { seen.add(d.id); pref.set('daySeen', JSON.stringify([...seen].slice(-300))); }
+  }
+  $('dayClose').onclick = closeDay;
+  $('dayNext').onclick = safe(() => openDay(showing, pos + 1));
+  $('dayPrev').onclick = safe(() => openDay(showing, pos - 1));
+  $('dayStar').onclick = safe(async () => { const d = showing[pos]; await F.updateDoc(F.doc(db, 'days', d.id), { hl:!d.hl }); closeDay(); });
+  $('dayDel').onclick = safe(async () => { const d = showing[pos]; if (!confirm(t('sure'))) return; await F.deleteDoc(F.doc(db, 'days', d.id)); closeDay(); });
+  addEventListener('hashchange', () => { if (!$('dayView').hidden) closeDay(); });
+
+  /* Post */
+  $('dayCancel').onclick = () => $('dayBox').close();
+  $('dayForm').onsubmit = safe(async e => {
+    e.preventDefault();
+    const file = $('dayPic').files[0], text = $('dayText').value.trim();
+    if (!file && !text) return alert(t('dayEmpty'));
+    $('dayPost').disabled = true;
+    try {
+      const img = file ? await shrink(file, 1080) : '';
+      if (img.length > 900000) return alert(t('tooBig'));
+      await F.setDoc(F.doc(F.collection(db, 'days')), { from:me.uid, to:contactIds().slice(0, 500), img, text, hl:$('dayHigh').checked, at:F.serverTimestamp() });
+      $('dayForm').reset(); $('dayBox').close();
+    } finally { $('dayPost').disabled = false; }
+  });
+
+  /* Connect to the rest of the app */
+  const listenD = listen, paintD = paint, chatsD = paintChats, openD = openChat, blockD = setBlock;
+  listen = () => {
+    listenD(); const uid = me.uid, col = F.collection(db, 'days');
+    const read = s => s.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) }));
+    stops.push(() => { own = []; theirs = []; });
+    stops.push(F.onSnapshot(F.query(col, F.where('from', '==', uid)), s => {
+      own = read(s); safe(drawDays)();
+      if (!s.metadata.fromCache && !s.metadata.hasPendingWrites)
+        own.filter(d => !d.hl && Date.now() - d.at.toMillis() > DAY + 3600000).forEach(d => F.deleteDoc(F.doc(db, 'days', d.id)).catch(console.error));
+    }, fail));
+    stops.push(F.onSnapshot(F.query(col, F.where('to', 'array-contains', uid)), s => { theirs = read(s); safe(drawDays)(); }, fail));
+  };
+  paint = () => { paintD(); safe(drawDays)(); };
+  paintChats = async () => { await chatsD(); await drawDays(); };
+  openChat = uid => { const r = openD(uid); drawPeer(); return r; };
+  setBlock = async (uid, on) => {
+    await blockD(uid, on);
+    if (on && blocked.has(uid)) await Promise.all(own.filter(d => d.to.includes(uid)).map(d => F.updateDoc(F.doc(db, 'days', d.id), { to:F.arrayRemove(uid) })));
+    await drawDays();
+  };
+  setInterval(() => { if (!document.hidden && me) safe(drawDays)(); }, 300000);
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
