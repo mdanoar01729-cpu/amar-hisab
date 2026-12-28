@@ -832,7 +832,7 @@ send = async (...a) => {
   const getReg = async () => navigator.serviceWorker?.getRegistration();
   async function notify(title, options) {
     if (!canNotify()) return;
-    const r = await getReg(); if (r) await r.showNotification(title, { icon:'icon.svg', vibrate:[300, 150, 300], ...options });
+    const r = await getReg(); if (r) await r.showNotification(title, { icon:'icon-192.png', vibrate:[300, 150, 300], ...options });
   }
   $('notifyBtn').onclick = safe(async () => {
     if ('Notification' in window) await Notification.requestPermission();
