@@ -849,7 +849,7 @@ send = async (...a) => {
     const mine = me?.uid, uid = c.members.find(x => x !== mine); if (!mine) return;
     const s = await F.getDocs(F.query(F.collection(db, 'chats', chatId(uid), 'messages'), F.orderBy('at', 'desc'), F.limit(1)));
     const d = s.docs[0]; if (!d || me?.uid !== mine || d.data().from === mine || told.has(d.id)) return;
-    told.add(d.id); if (peer === uid && !document.hidden) return;
+    told.add(d.id); if (muted(uid) || (peer === uid && !document.hidden)) return;
     const p = await person(uid), text = d.data().text || c.last;
     if (!document.hidden) banner(uid, p, text);
     else await notify(p.name, { body:pref.get('pin') ? t('newMsg') : text, tag:'msg-' + uid, renotify:true, data:{ hash:'chat/' + uid } });
@@ -1010,6 +1010,152 @@ send = async (...a) => {
   }
   new MutationObserver(tidy).observe($('photoList'), { childList:true });
   tidy();
+}
+
+/* ---------- Chat menu and contacts ---------- */
+let links = {};
+function muted(uid) { return !!links[uid]?.mute; }
+{
+  Object.assign(T, {
+    options:['অপশন', 'Options'], contacts:['আমার কন্টাক্ট', 'My contacts'], addContact:['যোগ করুন', 'Add'],
+    removeContact:['কন্টাক্ট থেকে সরান', 'Remove from contacts'], keepContact:['কন্টাক্টে যোগ করুন', 'Add to contacts'],
+    fav:['ফেভারিটে রাখুন', 'Add to favorites'], unfav:['ফেভারিট থেকে সরান', 'Remove from favorites'],
+    muteChat:['মেসেজ মিউট করুন', 'Mute messages'], unmuteChat:['মিউট বন্ধ করুন', 'Unmute messages'],
+    findMsg:['শেষ ৫০ মেসেজে খুঁজুন', 'Search last 50 messages'],
+    clearChat:['আমার চ্যাট মুছুন', 'Clear chat for me'], clearAsk:['শুধু আপনার দিক থেকে সব মেসেজ মুছে যাবে। মুছবেন?', 'All messages will be cleared for you only. Clear them?'],
+    copyMsg:['কপি করুন', 'Copy'], delMe:['শুধু আমার জন্য মুছুন', 'Delete for me'], delAll:['সবার জন্য মুছুন', 'Delete for everyone'],
+    gone:['মেসেজটি মুছে ফেলা হয়েছে', 'This message was deleted']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #sheet{width:min(92vw,360px);padding:14px}
+    #sheetHead{text-align:center;overflow-wrap:anywhere}
+    #sheetHead img{width:80px;height:80px;margin:0 auto 6px}
+    #sheet button{display:block;width:100%;margin-top:6px;text-align:left;background:#eef3f1;color:#17302d}
+    #sheet button.del{background:#fde4e1;color:#96271b}
+    .person{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;color:#17302d;padding:12px;margin-bottom:9px}
+    .msgdots{float:right;margin:-5px -8px 0 8px;padding:2px 9px;background:none;color:inherit}
+    .msg.gone{font-style:italic;opacity:.65}
+  </style>`);
+  document.body.insertAdjacentHTML('beforeend', '<dialog id="sheet"><div id="sheetHead"></div><div id="sheetList"></div></dialog>');
+  $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close(); };
+  function sheet(head, options) {
+    $('sheetHead').replaceChildren(...head);
+    $('sheetList').replaceChildren(...[...options, ['close', '✕', () => {}]].map(([key, icon, fn, danger]) =>
+      el('button', { type:'button', className:danger ? 'del' : '', textContent:icon + '  ' + t(key), onclick:() => { $('sheet').close(); safe(fn)(); } })));
+    $('sheet').showModal();
+  }
+
+  const linkRef = () => F.doc(db, 'users', me.uid, 'private', 'people');
+  const setLink = (uid, data) => F.setDoc(linkRef(), { [uid]:data }, { merge:true });
+  const cleared = uid => links[uid]?.cleared?.toMillis() || 0;
+  const isContact = uid => links[uid]?.added ?? chats.some(c => c.members.includes(uid));
+
+  /* Messages */
+  let docs = [];
+  $('msgs').insertAdjacentHTML('beforebegin', '<input id="msgSearch" type="search" data-p="findMsg" hidden>');
+  function renderMsgs(bottom) {
+    if (!peer || !me) return;
+    const hidden = new Set(links[peer]?.hidden || []), after = cleared(peer), q = $('msgSearch').value.trim().toLowerCase(), uid = peer;
+    const list = docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) }))
+      .filter(m => !hidden.has(m.id) && m.at.toMillis() > after && (!q || `${m.text || ''} ${m.file?.name || ''}`.toLowerCase().includes(q)));
+    $('msgs').replaceChildren(...list.map(m => {
+      const mine = m.from === me.uid, box = el('div', { className:'msg' + (mine ? ' mine' : '') + (m.deleted ? ' gone' : '') });
+      const dots = el('button', { type:'button', className:'msgdots', textContent:'⋮', onclick:() => messageMenu(uid, m, mine) });
+      dots.setAttribute('aria-label', t('options')); box.append(dots);
+      if (m.deleted) { box.append(t('gone')); return box; }
+      if (m.text) box.append(m.text);
+      if (m.file && /^data:/.test(m.file.data)) {
+        if (/^data:image\/jpeg;/.test(m.file.data)) box.append(el('img', { src:m.file.data, alt:m.file.name }));
+        box.append(el('button', { type:'button', className:'soft', textContent:'⬇ ' + m.file.name, onclick:safe(async () => download(await (await fetch(m.file.data)).blob(), m.file.name)) }));
+      }
+      return box;
+    }));
+    if (bottom) $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+  $('msgSearch').oninput = () => renderMsgs(false);
+  function messageMenu(uid, m, mine) {
+    const options = [];
+    if (m.text) options.push(['copyMsg', '📋', () => navigator.clipboard.writeText(m.text)]);
+    options.push(['delMe', '🗑️', () => setLink(uid, { hidden:F.arrayUnion(m.id) }), true]);
+    if (mine && !m.deleted) options.push(['delAll', '🗑️', async () => {
+      if (!confirm(t('sure'))) return;
+      const last = docs.at(-1)?.id === m.id, chat = F.doc(db, 'chats', chatId(uid)), ref = F.doc(chat, 'messages', m.id);
+      const now = (await F.getDoc(ref)).data();
+      await F.setDoc(ref, { from:now.from, at:now.at, deleted:true });
+      if (last) await F.updateDoc(chat, { last:'🗑️' }).catch(console.error);
+    }, true]);
+    sheet([el('b', { textContent:t('options') })], options);
+  }
+
+  openChat = async uid => {
+    if (!prof) return go('message');
+    peer = uid; docs = []; $('msgs').replaceChildren(); $('msgSearch').value = ''; $('msgSearch').hidden = true;
+    safe(paintBlock)();
+    const p = await person(uid); if (peer !== uid) return;
+    $('peerName').textContent = `${p.name} @${p.username}`; $('peerFace').src = face(p);
+    stopChat = F.onSnapshot(F.query(F.collection(db, 'chats', chatId(uid), 'messages'), F.orderBy('at', 'desc'), F.limit(50)), s => {
+      docs = [...s.docs].reverse(); renderMsgs(true);
+    }, fail);
+    if (sharing) { const x = sharing; sharing = null; paint(); if (confirm(t('sendAsk') + x.name)) await sendFile(uid, x.file, x.name); }
+  };
+
+  /* Chat menu */
+  blockBtn.hidden = true;
+  const chatDots = el('button', { type:'button', className:'soft', textContent:'⋮' });
+  chatDots.dataset.a = 'options'; blockBtn.after(chatDots);
+  chatDots.onclick = safe(async () => {
+    const uid = peer, p = await person(uid), x = links[uid] || {}, is = blocked.has(uid), added = isContact(uid);
+    sheet([el('img', { className:'face', src:face(p), alt:'' }), el('b', { textContent:p.name }), el('br'),
+      el('small', { textContent:'@' + p.username }), el('p', { textContent:p.bio || '' })], [
+      [x.fav ? 'unfav' : 'fav', '⭐', () => setLink(uid, x.fav ? { fav:false } : { fav:true, added:true })],
+      [x.mute ? 'unmuteChat' : 'muteChat', x.mute ? '🔔' : '🔕', () => setLink(uid, { mute:!x.mute })],
+      ['findMsg', '🔍', () => { $('msgSearch').hidden = false; $('msgSearch').focus(); }],
+      [added ? 'removeContact' : 'keepContact', '👥', () => setLink(uid, added ? { added:false, fav:false } : { added:true })],
+      ['clearChat', '🗑️', async () => { if (confirm(t('clearAsk'))) await setLink(uid, { cleared:F.serverTimestamp() }); }, true],
+      [is ? 'unblock' : 'block', '🚫', () => setBlock(uid, !is), !is]
+    ]);
+  });
+
+  /* Contacts and conversations */
+  $('chatList').insertAdjacentHTML('afterend', '<h3 data-t="contacts"></h3><div id="contactList"></div>');
+  const row = (uid, p, text) => el('button', { type:'button', className:'person', onclick:() => go('chat/' + uid) },
+    el('img', { className:'face', src:face(p), alt:'' }),
+    el('span', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:text })),
+    (links[uid]?.fav ? '⭐' : '') + (links[uid]?.mute ? '🔕' : ''));
+  let turn = 0;
+  paintChats = async () => {
+    const my = ++turn;
+    if (!prof) { $('chatList').replaceChildren(); $('contactList').replaceChildren(); return; }
+    const other = c => c.members.find(x => x !== me.uid), star = uid => links[uid]?.fav ? 0 : 1;
+    const talk = chats.filter(c => c.at.toMillis() > cleared(other(c))).sort((a, b) => star(other(a)) - star(other(b)) || b.at.toMillis() - a.at.toMillis());
+    const ids = [...new Set([...Object.keys(links), ...chats.map(other)])].filter(isContact);
+    const talkRows = await Promise.all(talk.map(async c => { const uid = other(c); return row(uid, await person(uid), c.last); }));
+    const all = await Promise.all(ids.map(async uid => ({ uid, p:await person(uid) })));
+    if (my !== turn) return;
+    all.sort((a, b) => star(a.uid) - star(b.uid) || a.p.name.localeCompare(b.p.name));
+    $('chatList').replaceChildren(...(talkRows.length ? talkRows : ['—']));
+    $('contactList').replaceChildren(...(all.length ? all.map(x => row(x.uid, x.p, '@' + x.p.username)) : ['—']));
+  };
+  $('userForm').onsubmit = safe(async e => {
+    e.preventDefault();
+    const q = $('userFind').value.trim().toLowerCase().replace(/^@/, ''); if (!q) return;
+    const s = await F.getDocs(F.query(F.collection(db, 'users'), F.where('username', '>=', q), F.where('username', '<=', q + '\uf8ff'), F.limit(10)));
+    const rows = s.docs.filter(d => d.id !== me.uid).map(d => {
+      const uid = d.id, p = d.data(), actions = el('div', { className:'btns' }, btn('message', () => go('chat/' + uid)));
+      if (!isContact(uid)) { const add = btn('addContact', async () => { await setLink(uid, { added:true }); add.remove(); }, 'soft'); actions.append(add); }
+      return el('div', { className:'card row' }, el('img', { className:'face', src:face(p), alt:'' }),
+        el('div', { className:'grow' }, el('b', { textContent:p.name }), el('br'), el('small', { textContent:'@' + p.username }), actions));
+    });
+    $('userList').replaceChildren(...(rows.length ? rows : [t('nothing')]));
+  });
+
+  const listenC = listen;
+  listen = () => {
+    listenC(); links = {}; stops.push(() => { links = {}; });
+    stops.push(F.onSnapshot(linkRef(), s => {
+      links = s.data({ serverTimestamps:'estimate' }) || {}; safe(paintChats)(); renderMsgs(false);
+    }, fail));
+  };
 }
   
 /* ---------- Menu, language, navigation ---------- */
