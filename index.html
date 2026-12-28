@@ -2304,6 +2304,118 @@ if ($('alForm')) {
   decorate();
   setInterval(() => { if (!document.hidden) $('alList').querySelectorAll('.card').forEach(update); }, 30000);
 }
+
+ /* ---------- Hadith and Islamic books ---------- */
+{
+  Object.assign(T, {
+    islam:['হাদিস ও বই', 'Hadith and books'], hadBooks:['হাদিসের কিতাব', 'Hadith collections'], myBooks:['আমার ইসলামি বই', 'My Islamic books'],
+    addBook:['PDF বই যোগ করুন', 'Add a PDF book'], moreBooks:['IslamHouse-এ বাংলা বই দেখুন', 'Browse Bangla books on IslamHouse'], openBook:['খুলুন', 'Open'],
+    hadNo:['হাদিস নম্বর', 'Hadith number'], hadGo:['যান', 'Go'], hadMore:['আরও দেখুন', 'Show more'], hadGrade:['মান', 'Grade'],
+    hadNoGrade:['মান এই উৎসে দেওয়া নেই', 'No grade given in this source'], hadNoBn:['বাংলা অনুবাদ পাওয়া যায়নি', 'Bangla translation not available'],
+    hadMixed:['এই কিতাবে সহিহ ছাড়াও হাসান ও দুর্বল হাদিস থাকতে পারে। মান দেখে নিন।', 'This collection can include hasan and weak hadith as well as sahih. Check the grade.'],
+    hadSahih:['সহিহ হাদিসের সংকলন', 'Collection of sahih hadith'], hadCheck:['আমল বা উদ্ধৃতির আগে ছাপা কিতাব বা আলেমের কাছে মিলিয়ে নিন।', 'Check a printed edition or a scholar before acting on or quoting a hadith.']
+  });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .hadrow{display:flex;gap:12px;align-items:center;width:100%;margin-bottom:9px;padding:15px;text-align:left;background:#fff;color:#17302d;border-radius:13px}
+    html.dark .hadrow{background:#182321;color:#e6efed}
+    .hadbn{line-height:1.8;font-size:17px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+    #hadBody .arabic{font-size:25px;line-height:2}
+    #hadJump{display:flex;gap:8px;margin-bottom:12px}#hadJump input{margin:0}</style>`);
+  document.querySelector('main').insertAdjacentHTML('beforeend', `<section id="v-islam" hidden><h2 id="hadTitle"></h2><p id="hadInfo" style="margin-top:0"></p>
+    <form id="hadJump" hidden><input id="hadNum" type="number" min="1" data-p="hadNo" required><button data-t="hadGo"></button></form><div id="hadBody"></div>
+    <div id="bookPart"><h3 data-t="myBooks"></h3><div class="card btns"><button id="bookAdd" type="button" data-t="addBook"></button><button id="bookSite" type="button" class="soft" data-t="moreBooks"></button><input id="bookIn" type="file" accept="application/pdf" multiple hidden></div><div id="bookList"></div></div></section>`);
+
+  const BOOKS = {
+    bukhari:['সহিহ বুখারি', 'Sahih al-Bukhari'], muslim:['সহিহ মুসলিম', 'Sahih Muslim'], abudawud:['সুনান আবু দাউদ', 'Sunan Abu Dawud'], tirmidhi:['জামে তিরমিজি', 'Jami at-Tirmidhi'],
+    nasai:['সুনান নাসাঈ', 'Sunan an-Nasai'], ibnmajah:['সুনান ইবনে মাজাহ', 'Sunan Ibn Majah'], malik:['মুয়াত্তা মালিক', 'Muwatta Malik'], nawawi:['ইমাম নববীর চল্লিশ হাদিস', 'Forty Hadith of an-Nawawi']
+  };
+  const nameOf = b => BOOKS[b][lang === 'bn' ? 0 : 1], num = n => Number(n).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US', { useGrouping:false });
+  const BASE = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/';
+  let turn = 0, wanted = null;
+  async function cached(key, url, read) {
+    const old = await pages('readonly', s => s.get(key)); if (old) return old;
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const data = read(await r.json()); await pages('readwrite', s => s.put(data, key)); return data;
+  }
+  const loadInfo = () => cached('hadith-info', BASE + 'info.json', all => Object.fromEntries(Object.keys(BOOKS).filter(b => all[b]).map(b => [b, { names:all[b].metadata.sections, parts:all[b].metadata.section_details }])));
+  const loadPart = (code, book, n) => cached(`hadith-${code}-${book}-${n}`, `${BASE}editions/${code}-${book}/sections/${n}.json`, x => x.hadiths);
+  const partsOf = info => Object.entries(info.parts).filter(([, d]) => d.hadithnumber_last > 0).sort((a, b) => a[0] - b[0]);
+  const row = (text, small, hash) => el('button', { type:'button', className:'hadrow', onclick:() => go(hash) }, el('span', { className:'grow' }, text, el('br'), el('small', { textContent:small })), '›');
+
+  async function show() {
+    const [, book, part] = location.hash.slice(1).split('/'), mine = ++turn, valid = BOOKS[book];
+    $('bookPart').hidden = !!valid; $('hadJump').hidden = !valid;
+    $('hadTitle').textContent = valid ? nameOf(book) : t('islam'); $('hadInfo').replaceChildren();
+    if (!valid) {
+      $('hadInfo').append(el('small', { textContent:t('hadCheck') }));
+      $('hadBody').replaceChildren(el('h3', { textContent:t('hadBooks') }), ...Object.keys(BOOKS).map(b => row(nameOf(b), t(['bukhari', 'muslim'].includes(b) ? 'hadSahih' : 'hadMixed'), 'islam/' + b)));
+      return drawBooks();
+    }
+    const sahih = ['bukhari', 'muslim'].includes(book);
+    $('hadInfo').append(el('small', { textContent:t(sahih ? 'hadSahih' : 'hadMixed') }));
+    $('hadBody').replaceChildren(t('loading'));
+    try {
+      const info = (await loadInfo())[book]; if (mine !== turn) return;
+      if (!part) {
+        $('hadBody').replaceChildren(...partsOf(info).map(([n, d]) => row(`${num(n)}. ${info.names[n] || nameOf(book)}`, `${t('hadNo')} ${num(d.hadithnumber_first)}-${num(d.hadithnumber_last)}`, `islam/${book}/${n}`)));
+        return;
+      }
+      const [bn, ar] = await Promise.all([loadPart('ben', book, part), loadPart('ara', book, part).catch(e => { console.error(e); return []; })]);
+      if (mine !== turn) return;
+      const arabic = new Map(ar.map(h => [h.hadithnumber, h.text])), list = el('div'), more = el('button', { type:'button', className:'soft', textContent:t('hadMore') });
+      let at = wanted === null ? 0 : Math.max(0, bn.findIndex(h => h.hadithnumber >= wanted)); wanted = null;
+      const add = () => {
+        for (const h of bn.slice(at, at + 25)) {
+          const text = arabic.get(h.hadithnumber), grades = (h.grades || []).map(g => `${g.name}: ${g.grade}`).join(' | ');
+          list.append(el('div', { className:'card' }, el('small', { textContent:`${nameOf(book)} ${num(h.hadithnumber)}` }),
+            ...(text ? [el('p', { className:'arabic', lang:'ar', dir:'rtl', textContent:text })] : []),
+            el('p', { className:'hadbn', lang:'bn', textContent:h.text || t('hadNoBn') }),
+            ...(sahih ? [] : [el('small', { textContent:grades ? `${t('hadGrade')}: ${grades}` : t('hadNoGrade') })])));
+        }
+        at += 25; more.hidden = at >= bn.length;
+      };
+      more.onclick = add; add();
+      $('hadBody').replaceChildren(el('h3', { textContent:info.names[part] || '' }), list, more); scrollTo(0, 0);
+    } catch (e) { console.error(e); if (mine === turn) $('hadBody').replaceChildren(t('netFail')); }
+  }
+  $('hadJump').onsubmit = safe(async e => {
+    e.preventDefault(); const n = Number($('hadNum').value), book = location.hash.split('/')[1], info = (await loadInfo())[book];
+    const hit = partsOf(info).find(([, d]) => n >= d.hadithnumber_first && n <= d.hadithnumber_last);
+    if (!hit) return alert(t('nothing'));
+    wanted = n; $('hadNum').value = ''; const hash = `#islam/${book}/${hit[0]}`;
+    if (location.hash === hash) await show(); else go(hash.slice(1));
+  });
+
+  /* PDF books kept on this device */
+  const bookDb = openDb('daily-books', 'books', { keyPath:'id' });
+  async function drawBooks() {
+    const books = (await bookDb('readonly', s => s.getAll())).sort((a, b) => a.name.localeCompare(b.name));
+    $('bookList').replaceChildren(...books.map(b => el('div', { className:'card' }, el('span', { textContent:b.name.replace(/\.pdf$/i, '') }), el('div', { className:'btns' },
+      btn('openBook', () => { const u = URL.createObjectURL(b.file); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 600000); }),
+      btn('del', async () => { if (!confirm(t('sure'))) return; await bookDb('readwrite', s => s.delete(b.id)); await drawBooks(); }, 'del')))));
+  }
+  $('bookAdd').onclick = () => $('bookIn').click();
+  $('bookIn').onchange = safe(async e => {
+    for (const file of e.target.files) if (/\.pdf$/i.test(file.name)) await bookDb('readwrite', s => s.put({ id:newId(), name:file.name, file }));
+    e.target.value = ''; await drawBooks();
+  });
+  $('bookSite').onclick = () => window.open('https://islamhouse.com/bn/books/bn/1/', '_blank', 'noopener');
+
+  const routeH = route, applyH = applyLang;
+  route = () => { routeH(); if (/^#islam(\/|$)/.test(location.hash)) safe(show)(); };
+  document.querySelector('[data-a="back"]')?.addEventListener('click', e => {
+    const p = location.hash.slice(1).split('/'); if (p[0] !== 'islam' || p.length < 2) return;
+    e.stopImmediatePropagation(); go(p.slice(0, -1).join('/'));
+  }, true);
+  applyLang = () => {
+    if (!TABS.some(x => x[0] === 'islam')) TABS.splice(TABS.findIndex(x => x[0] === 'quran') + 1, 0, ['islam', '📚']);
+    applyH();
+    document.querySelectorAll('#tiles span, #menu span').forEach(x => {
+      if (x.textContent.trim() === '📚') x.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.8-1 3.2 15-3.8 1zM4 8h4M10 8h4"/></svg>';
+    });
+    if (/^#islam(\/|$)/.test(location.hash)) safe(show)();
+  };
+} 
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
