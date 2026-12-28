@@ -19,3 +19,14 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  e.waitUntil((async () => {
+    const [app] = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (app) {
+      app.postMessage({ action: e.action, hash: d.hash, call: d.call });
+      if (e.action !== 'decline') await app.focus();
+    } else if (e.action !== 'decline') await clients.openWindow('./#' + (d.hash || 'message'));
+  })());
+});
