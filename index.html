@@ -1915,6 +1915,30 @@ if ($('fingerUse')) {
     if (a && Date.now() - old.at < 7200000) startRing(a); else pref.set('alarmRing', '');
   })();
 }
+
+/* ---------- Floating contacts ---------- */
+if ($('contactList')) {
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #conBtn{position:fixed;right:18px;bottom:22px;z-index:6;width:58px;height:58px;padding:0;border-radius:50%;font-size:23px;box-shadow:0 4px 16px #0004}
+    #conBack{position:fixed;inset:0;z-index:10;background:#0006}
+    #conPanel{position:fixed;z-index:11;left:0;right:0;bottom:0;max-width:760px;max-height:70vh;margin:auto;overflow:auto;padding:16px;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -4px 24px #0003}
+    #conPanel h3{margin:0;font-size:18px;color:#111b1a}
+    #conPanel #contactList{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:10px;padding:14px 0;overflow:visible}
+    #conPanel #contactList .person{width:auto}
+    #v-message{padding-bottom:80px}
+  </style>`);
+  const list = $('contactList'), heading = list.previousElementSibling;
+  $('msgBox').insertAdjacentHTML('beforeend', `<button id="conBtn" type="button" data-a="contacts">👥</button>
+    <div id="conBack" hidden></div><div id="conPanel" hidden><div class="row" id="conTop"></div></div>`);
+  const close = el('button', { type:'button', className:'soft', textContent:'✕' });
+  close.dataset.a = 'close'; heading.className = 'grow';
+  $('conTop').append(heading, close); $('conPanel').append(list);
+  const show = on => { $('conPanel').hidden = $('conBack').hidden = !on; $('conBtn').hidden = on; if (on) close.focus(); };
+  $('conBtn').onclick = () => show(true);
+  close.onclick = $('conBack').onclick = () => show(false);
+  addEventListener('hashchange', () => show(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('conPanel').hidden) show(false); });
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
