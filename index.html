@@ -2668,6 +2668,61 @@ if ($('alForm')) {
   paintChats = async () => { await chatsH(); await drawList(); };
   muted = uid => mutedH(uid) || isLocked(uid);
 }
+
+  /* ---------- Maker card on home ---------- */
+{
+  const NAME = 'Md Takim Sheikh';
+  Object.assign(T, { madeBy:['তৈরি করেছেন', 'Designed and built by'] });
+  const ROLES = { bn:['বিএসসি ইঞ্জিনিয়ার', 'এমবেডেড ও IoT ইঞ্জিনিয়ার'], en:['BSc Engineer', 'Embedded and IoT Engineer'] };
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #maker{position:relative;height:210px;margin-bottom:16px;border-radius:18px;overflow:hidden;background:#062e2b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+    #maker svg{position:absolute;inset:0;width:100%;height:100%}
+    #maker .wire{fill:none;stroke:#17605a;stroke-width:2}
+    #maker .pulse{fill:none;stroke:#f2b84b;stroke-width:3;stroke-linecap:round;stroke-dasharray:26 374;stroke-dashoffset:400;animation:mkFlow 4s linear infinite}
+    #maker .pulse.b{stroke:#5fe0cc;animation-duration:5.5s;animation-delay:-2s}
+    #maker .pad{fill:#0b4f4a;stroke:#f2b84b;stroke-width:2;animation:mkGlow 2.4s ease-in-out infinite alternate}
+    #maker>div{position:relative;max-width:100%}
+    #mkBy{font-size:14px;color:#a9d8d0;letter-spacing:.3px}
+    #mkName{margin:5px 0 9px;font-size:clamp(25px,7.6vw,38px);line-height:1.2}
+    #mkName .w{display:inline-block;white-space:nowrap;margin:0 .13em}
+    #mkName .l{display:inline-block;animation:mkLetter 6s ease-in-out infinite both}
+    #mkRole{min-height:36px;padding:6px 16px;border:1px solid #2b7a72;border-radius:18px;background:#0b4f4ad9;color:#ffe0a1;font-size:16px;transition:opacity .4s,transform .4s}
+    #mkRole.out{opacity:0;transform:translateY(8px)}
+    @keyframes mkFlow{to{stroke-dashoffset:0}}
+    @keyframes mkGlow{from{fill:#0b4f4a}to{fill:#f2b84b}}
+    @keyframes mkLetter{0%{opacity:0;transform:translateY(16px)}9%,88%{opacity:1;transform:none;color:#fff}45%{color:#ffd27a}100%{opacity:0;transform:translateY(-8px)}}
+    @media(prefers-reduced-motion:reduce){#maker .pulse{display:none}#maker .pad,#mkName .l{animation:none}#mkRole{transition:none}}
+  </style>`);
+
+  $('slide').hidden = true;
+  $('slide').insertAdjacentHTML('beforebegin', `<div id="maker">
+    <svg viewBox="0 0 700 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="wire" d="M0 38H150l28 28h90M700 38H550l-28 28h-90M0 172H130l28-28h110M700 172H570l-28-28H432M350 0v34M350 210v-34"/>
+      <path class="pulse" pathLength="400" d="M0 38H150l28 28h90"/><path class="pulse b" pathLength="400" d="M700 38H550l-28 28h-90"/>
+      <path class="pulse b" pathLength="400" d="M0 172H130l28-28h110"/><path class="pulse" pathLength="400" d="M700 172H570l-28-28H432"/>
+      <circle class="pad" cx="268" cy="66" r="6"/><circle class="pad" cx="432" cy="66" r="6"/><circle class="pad" cx="268" cy="144" r="6"/><circle class="pad" cx="432" cy="144" r="6"/>
+      <circle class="pad" cx="350" cy="34" r="5"/><circle class="pad" cx="350" cy="176" r="5"/>
+    </svg>
+    <div id="mkBy" data-t="madeBy"></div><div id="mkName" role="text"></div><div id="mkRole"></div></div>`);
+
+  let count = 0;
+  $('mkName').setAttribute('aria-label', NAME);
+  $('mkName').append(...NAME.split(' ').map(word => {
+    const w = el('span', { className:'w' }); w.setAttribute('aria-hidden', 'true');
+    for (const ch of word) { const l = el('span', { className:'l', textContent:ch }); l.style.animationDelay = count++ * 0.07 + 's'; w.append(l); }
+    return w;
+  }));
+
+  const still = matchMedia('(prefers-reduced-motion:reduce)'); let role = 0;
+  const drawRole = () => { const r = ROLES[lang] || ROLES.en; $('mkRole').textContent = still.matches ? r.join(' · ') : r[role % r.length]; };
+  setInterval(() => {
+    if (document.hidden || still.matches || $('v-home').hidden) return;
+    $('mkRole').classList.add('out');
+    setTimeout(() => { role++; drawRole(); $('mkRole').classList.remove('out'); }, 420);
+  }, 3000);
+  const applyM = applyLang;
+  applyLang = () => { applyM(); drawRole(); };
+}
   
 /* ---------- Menu, language, navigation ---------- */
 const TABS = [['message','💬'],['task','✅'],['photo','🖼️'],['doc','📄'],['code','💻'],['quran','📖'],['backup','💾']];
